@@ -2,3 +2,4 @@
 .claude/worktrees/
 node_modules/
 evals/runs/
+audit/reports/work/
