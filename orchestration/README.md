@@ -87,8 +87,10 @@ claude --agent orchestrator --teammate-mode tmux
 Headless (no teammates, agents run as subagents):
 
 ```bash
-claude -p "Read orchestration/README.md and run the workflow for: <goal>" --agent orchestrator --permission-mode acceptEdits
+claude -p "Read orchestration/README.md and run the workflow for: <goal>" --agent orchestrator --permission-mode acceptEdits --max-turns 80 --max-budget-usd 5
 ```
+
+The caps stop a stuck run. Runs so far used 6 to 33 turns and $0.46 to $0.94 for a one-task goal; raise them for larger goals. Each agent also has a `maxTurns` in its frontmatter (architect 30, implementer 40, reviewer 25). A subagent that hits it returns a result marked partial, which the orchestrator treats as a failed attempt.
 
 ## Checking the artifacts
 

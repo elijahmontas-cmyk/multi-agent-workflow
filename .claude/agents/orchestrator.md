@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: "Team lead. Plans, assigns, tracks and routes work. Never writes product code."
+description: "Team lead for this repo's workflow. Start it with claude --agent orchestrator; don't delegate to it. Plans, assigns, tracks and routes work. Never writes product code."
 model: opus
 tools: Read, Grep, Glob, Write, Agent, Bash, SendMessage, TaskCreate, TaskGet, TaskList, TaskUpdate
 ---
@@ -38,6 +38,7 @@ In headless mode, call Agent **without `name`** for the architect and the review
 
 1. Spawn the architect: Agent with `subagent_type: "architect"`, plus `name: "architect"` in teams mode only. In headless mode, give no name and pass `run_in_background: false`. Give it the user's goal. Don't poll for `spec.md`: the architect's result is the signal.
 2. Wait for "spec ready" (in headless mode, its result). Read the first line of `spec.md`. If it is not `Status: READY`, answer the architect's questions or ask the user. Don't go on until it is.
+3. If the architect's summary says a line of the spec is wrong, send it back to fix that line before you plan.
 
 ### 2. Plan
 
@@ -60,10 +61,12 @@ For each ready task, up to 2 at a time (send parallel calls in one message):
 ### 4. Review
 
 1. The implementer returns its worktree path, branch, commit and handoff path. Copy the handoff from the worktree into `orchestration/handoffs/<task_id>.md` in the main checkout (Read, then Write). In the mirror, set `status: "review"`, `artifact_path`, `branch` and `worktree_path`.
-2. If the implementer says it needs files outside owned_files, don't send it to review. Ask the architect to amend the task split in `spec.md`, update the tasks and the mirror, then start the task again. This doesn't count as a failed review.
-3. Send the reviewer: task_id, attempt, worktree path, branch, base branch, handoff path, and the spec sections to check against.
+2. If the implementer says it needs files outside owned_files (`result: needs-scope-change`), don't send it to review. Ask the architect to amend the task split in `spec.md`, update the tasks and the mirror, then start the task again. This doesn't count as a failed review. Allow one scope change per task; a second one goes to the user.
+3. If the implementer returns `result: blocked`, or its result is marked partial (it hit its turn limit), don't send it to review. A partial result counts as a failed attempt: retry as for a fail (section 5). A `blocked` result doesn't count as an attempt: set the task back to `pending` in the mirror, take 1 off `attempts`, and ask the user, giving the implementer's reason.
+4. Send the reviewer: task_id, attempt, worktree path, branch, base branch, handoff path, and the spec sections to check against.
    - Teams mode: spawn the reviewer once (Agent with `subagent_type: "reviewer"`, `name: "reviewer"`, exactly that name), then SendMessage to `reviewer` for each task.
    - Headless mode: spawn a reviewer subagent for each review (no `name`, `run_in_background: false`), with the same details in its prompt.
+5. If the reviewer replies `blocked` (a command it needed was refused) and writes no review, don't retry the implementer. Ask the user, quoting the refused command.
 
 ### 5. Result
 
@@ -78,5 +81,7 @@ Read `orchestration/reviews/<task_id>.json`. Go by the file, not the message. Se
 ### 6. Finish
 
 Run `npm run check-workflow -- --final --base <base branch>` and fix what it prints before you report. It checks each completed task's real branch: the head is the reviewed commit, the diff stays in owned_files, no test assertion was removed, and verify.sh passes in its worktree. The Stop hook (`.claude/hooks/stop-gate.sh`) runs the same check when you finish and sends you back once if it fails. Mention any problem you can't fix in the report.
+
+If you stop early (a refusal, an error, a question), quote the error or refusal text exactly, say what you checked (for example the permission mode in your own startup), and label any cause the output doesn't show as a guess. Don't recommend a fix you haven't confirmed.
 
 When every task is completed or blocked, report to the user. For each task give its status, branch, worktree path and review file. List the branches to merge, and the worktrees they can remove with `git worktree remove <path>` once merged. Don't merge or remove anything yourself. In teams mode, ask the architect and the reviewer to shut down.

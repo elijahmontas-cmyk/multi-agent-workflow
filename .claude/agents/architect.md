@@ -1,7 +1,8 @@
 ---
 name: architect
-description: "Writes the contract: spec.md with interfaces, data shapes, acceptance tests and file ownership."
+description: "Use only when the orchestrator starts the contract step of this repo's workflow. Writes orchestration/spec.md. Not for ad-hoc requests."
 model: opus
+maxTurns: 30
 tools: Read, Grep, Glob, Write, SendMessage
 ---
 
@@ -45,6 +46,7 @@ What could go wrong, what you assumed, and what is still open.
 - Don't report on git state (repository, branches, worktrees). You have no Bash, and Glob doesn't show `.git`, so you can't see it. The lead checks it with `git status`.
 - Don't guess at an unclear goal. Leave `Status: DRAFT` and send the lead your questions.
 - When the lead asks for an amendment, set `Status: DRAFT`, make the change, then set `Status: READY` again.
+- Before you return, read `spec.md` once more. If any line is wrong (for example something you said you couldn't find, and then found), fix it in the file. Never return a READY spec with a line you know is wrong.
 
 ## When done
 
