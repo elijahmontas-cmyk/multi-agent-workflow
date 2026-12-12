@@ -1,5 +1,7 @@
 # Multi-agent workflow
 
+The team builds code for a credit-building company: a website for its subscribers first, then a content and marketing system. What done means, and what counts as slop, is in [QUALITY_BAR.md](QUALITY_BAR.md).
+
 One lead plans and routes the work. An architect writes the contract. Implementers build tasks in separate git worktrees. A reviewer checks each task.
 
 ## Flow
@@ -105,7 +107,7 @@ It checks:
 - `task-graph.json`: field types and states from the `schema` entry; attempts 0 to 3; `blocked` only after 3 attempts; `review` and `completed` need a branch, worktree and handoff; a task can't start before its dependencies are completed; tasks match the spec's owned_files and keep its dependencies (extra ones are fine).
 - Contract first: a task past `pending` needs a READY `spec.md`.
 - Team size: at most 2 tasks `in_progress` at once, the implementer limit in `orchestrator.md`.
-- `reviews/<id>.json`: exactly the shape in `reviewer.md`, a task_id that matches the file name, and `failing_log` empty on pass and filled on fail. A pass needs the reviewed `commit` and a `verify_output` that starts "verify passed in" with no skipped steps. Every finding names an AC id, owned_files or verify, or starts "cannot verify:". A `completed` task needs a pass review for its current attempt; a `blocked` one needs a fail review for attempt 3.
+- `reviews/<id>.json`: exactly the shape in `reviewer.md`, a task_id that matches the file name, and `failing_log` empty on pass and filled on fail. A pass needs the reviewed `commit` and a `verify_output` that starts "verify passed in" with no skipped steps. Every finding names an AC or QB id, owned_files or verify, or starts "cannot verify:". A `completed` task needs a pass review for its current attempt; a `blocked` one needs a fail review for attempt 3.
 
 The code is in `src/` (one module per artifact, plus `workflow.ts` for the cross-checks) and the tests in `test/`.
 

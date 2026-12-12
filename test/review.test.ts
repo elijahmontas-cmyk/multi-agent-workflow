@@ -59,7 +59,7 @@ test("a pass with skipped verify steps is rejected", () => {
 test("findings must cite a criterion, owned_files or verify, or say cannot verify", () => {
   const fail = (issue: string) => messages(review({ result: "fail", failing_log: "x", findings: [{ file: "a", line: 0, issue }] }));
   assert.ok(fail("Variable names are unclear.").some((m) => m.startsWith("findings[0]: issue must cite")));
-  for (const ok of ["AC-3 is not met: no RangeError.", "src/b.ts is outside owned_files.", "verify failed at test.", "cannot verify: purity has no test."]) {
+  for (const ok of ["AC-3 is not met: no RangeError.", "src/b.ts is outside owned_files.", "verify failed at test.", "cannot verify: purity has no test.", "QB-C4: TODO left in src/a.ts."]) {
     assert.deepEqual(fail(ok), [], ok);
   }
 });

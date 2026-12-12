@@ -1,3 +1,4 @@
 # Implementer worktrees created by Claude Code's worktree isolation
 .claude/worktrees/
 node_modules/
+evals/runs/
