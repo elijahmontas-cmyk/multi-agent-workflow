@@ -86,7 +86,7 @@ jq -cn \
   --arg gate "$gate" --arg accept "$accept" --argjson pass "$pass" \
   --argjson results "$results_count" --argjson r "${result:-null}" \
   '{date: $date, task: $task, label: $label, version: $version, pass: $pass, gate: $gate, accept: $accept,
-    results_in_stream: $results, is_error: ($r.is_error // null), turns: ($r.num_turns // null),
+    results_in_stream: $results, is_error: $r.is_error, turns: ($r.num_turns // null),
     cost_usd: ($r.total_cost_usd // null), models: (($r.modelUsage // {}) | keys)}' >>"$repo/evals/results.jsonl"
 tail -n 1 "$repo/evals/results.jsonl"
 
