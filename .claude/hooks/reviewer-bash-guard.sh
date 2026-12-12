@@ -7,7 +7,10 @@
 # Allowed: a single command (no ; & | < > ` $( or newline) that starts with
 #   - the LINT, TYPECHECK or TEST command from verify-commands.sh,
 #   - git diff, git log or git status,
-#   - .claude/hooks/verify.sh, which runs exactly those three commands, optionally in a worktree.
+#   - .claude/hooks/verify.sh, which runs exactly those three commands, optionally in a worktree,
+#   - grep or find, which replace the Grep and Glob tools on native macOS/Linux/WSL builds.
+#     find may not use an action that runs or writes: -exec, -execdir, -ok, -okdir, -delete,
+#     -fprint, -fprint0, -fprintf or -fls.
 # A configured command that itself contains ; & | and so on is allowed when matched exactly.
 # git diff and git log may not use --output, which writes a file.
 #
@@ -23,7 +26,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 block() {
   echo "reviewer-bash-guard: blocked: $1" >&2
-  echo "Allowed: git diff, git log, git status, .claude/hooks/verify.sh [worktree], and the lint/typecheck/test commands in .claude/hooks/verify-commands.sh. One command per call. Use Read, Grep and Glob for anything else." >&2
+  echo "Allowed: git diff, git log, git status, .claude/hooks/verify.sh [worktree], grep, find (no -exec, -delete or other actions that run or write), and the lint/typecheck/test commands in .claude/hooks/verify-commands.sh. One command per call. Use Read for anything else, and Grep and Glob when you have them." >&2
   exit 2
 }
 
@@ -77,8 +80,17 @@ if [[ "$cmd" == git\ * && " $cmd " == *" --output"* ]]; then
   block "--output writes a file (got: $cmd)"
 fi
 
+if [[ "$cmd" == find || "$cmd" == find\ * ]]; then
+  for a in -exec -execdir -ok -okdir -delete -fprint -fprint0 -fprintf -fls; do
+    if [[ " $cmd " == *" $a "* ]]; then
+      block "find $a runs or writes (got: $cmd)"
+    fi
+  done
+fi
+
 prefixes=(
   "${configured[@]}"
+  "grep" "find"
   "git diff" "git log" "git status"
   ".claude/hooks/verify.sh" "./.claude/hooks/verify.sh" "bash .claude/hooks/verify.sh"
   "$here/verify.sh" "bash $here/verify.sh"

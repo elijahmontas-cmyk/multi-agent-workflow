@@ -156,6 +156,9 @@ test("guard allows the reviewer's commands", { skip: !hasJq && "jq is not instal
     "npm test",
     "npm test -- --test-name-pattern=pluralize",
     "  git status  ",
+    "grep -rn pluralize src",
+    "find src -name '*.ts'",
+    "find .",
   ]) {
     const r = guard(cmd);
     assert.equal(r.status, 0, `${cmd}: ${r.stderr}`);
@@ -180,6 +183,12 @@ test("guard blocks everything else with exit 2", { skip: !hasJq && "jq is not in
     "cd /tmp",
     "cat .env",
     "npm install left-pad",
+    "grep -rn x src | head",
+    "find . -name '*.ts' -delete",
+    "find . -exec rm {} +",
+    "find . -execdir cat {} +",
+    "find . -fprint out.txt",
+    "grepx foo",
     "",
   ]) {
     const r = guard(cmd);
