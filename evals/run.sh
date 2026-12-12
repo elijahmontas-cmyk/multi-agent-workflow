@@ -2,11 +2,13 @@
 # Runs one eval task through the whole workflow headless, then grades it, and appends one line to
 # evals/results.jsonl. Run it from the repo root.
 #
-# The team runs in a separate copy of the repo, cloned from the current commit into
-# $EVAL_RUNS_DIR/<stamp>-<task> (default: eval-runs/ next to the repo), with evals/tasks/ and audit/
-# removed so the team can't read the graders' material. Uncommitted changes are not copied.
-# Claude Code ignores the project's permissions in a folder it doesn't trust, so trust the copy
-# once (open it in Claude Code) before a real run, or the run stops early.
+# The team runs in a separate copy of the repo at a fixed path, $EVAL_RUNS_DIR/team-copy
+# (default: eval-runs/team-copy next to the repo), rebuilt on every run: the files of the current
+# commit (git archive) minus evals/tasks/ and audit/, in a new repository with one commit and no
+# remote, so neither the files nor the history show the graders' material. Uncommitted changes
+# are not copied. Claude Code keeps folder trust per path (projects[<path>].hasTrustDialogAccepted
+# in ~/.claude.json) and ignores the project's allow rules in an untrusted folder, so trust the
+# fixed path once (open it in Claude Code after the first run) and it stays trusted.
 #
 #   Usage: evals/run.sh <task> [label]
 #   task:  a folder name under evals/tasks/ (goal.txt + accept.test.ts)
@@ -42,11 +44,16 @@ base="$(git rev-parse --abbrev-ref HEAD)"
 version="$(git rev-parse --short HEAD)"
 
 root="${EVAL_RUNS_DIR:-$(dirname "$repo")/eval-runs}"
-copy="$root/$stamp-$task"
+copy="$root/team-copy"
 mkdir -p "$root"
-git clone -q "$repo" "$copy" && cd "$copy" && git checkout -q -B "$base" "$version" && git remote remove origin || exit 1
-git rm -rq --ignore-unmatch evals/tasks audit
-git diff --cached --quiet || git -c user.name=eval -c user.email=eval@localhost commit -qm "eval: hide graders' material from the team"
+if [[ -e "$copy" ]]; then
+  [[ -e "$copy/.git/eval-team-copy" ]] || { echo "$copy exists and was not made by this script: move it away" >&2; exit 1; }
+  rm -rf "$copy"
+fi
+mkdir -p "$copy" && git archive "$version" | tar -x -C "$copy" && cd "$copy" || exit 1
+rm -rf evals/tasks audit
+git init -q -b "$base" && touch .git/eval-team-copy && git add -A &&
+  git -c user.name=eval -c user.email=eval@localhost commit -qm "eval: team copy of $version without evals/tasks/ and audit/" || exit 1
 [[ -d "$repo/node_modules" ]] && { cp -c -R "$repo/node_modules" node_modules 2>/dev/null || cp -R "$repo/node_modules" node_modules; }
 
 "$claude" -p "Read orchestration/README.md and run the workflow for: $goal" \
@@ -104,4 +111,4 @@ echo "The team's copy: $copy"
 git worktree list --porcelain | sed -n 's/^worktree //p' | grep '/.claude/worktrees/' | while IFS= read -r path; do
   echo "To remove when done: git worktree remove --force \"$path\""
 done
-echo "To remove the copy when done: rm -rf \"$copy\""
+echo "The next run replaces the copy."
