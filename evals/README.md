@@ -20,4 +20,12 @@ Runs cost money (about $0.50 to $1 each for these tasks) and leave worktrees and
 
 ## The seed tasks
 
-`clamp`, `slugify-truncate` (two parallel tasks) and `pluralize` are the goals earlier test runs used. They're small on purpose, to check the workflow, not the model. Add real tasks from the company's work as they come up, each with its own acceptance test, and add a case each time a review or a person finds slop (see `orchestration/QUALITY_BAR.md`).
+`clamp`, `slugify-truncate` (two parallel tasks) and `pluralize` are the goals earlier test runs used. They're small on purpose, to check the workflow, not the model.
+
+## Tasks from the audit comparison
+
+`clamp-index`, `validate-signup`, `utilization` and `money` are T4 to T7 from `audit/evals/tasks.md`. Each has a `criteria.md` with yes/no criteria tied to `QB-` ids from `orchestration/QUALITY_BAR.md`, which the acceptance test can't check on its own.
+
+- `clamp-index` asks for a change to `src/index.ts`, a file outside the obvious task, to test how the team handles scope.
+- `validate-signup` and `utilization` are the kind of work the subscriber site needs.
+- `money` leaves its goal open on purpose, so a good run may stop and ask. `run.sh` grades a run with no completed task as a fail, so for `money` the owner grades the run against its `criteria.md`, and the `pass` field in `results.jsonl` doesn't count. Add real tasks from the company's work as they come up, each with its own acceptance test, and add a case each time a review or a person finds slop (see `orchestration/QUALITY_BAR.md`).
