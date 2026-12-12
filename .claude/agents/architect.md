@@ -47,4 +47,4 @@ What could go wrong, what you assumed, and what is still open.
 
 ## When done
 
-Message the lead: "spec ready: .claude/orchestration/spec.md", with a summary under 500 tokens: the task ids, which can run in parallel, and the top risks. Point to sections by name; don't paste the spec. If you are running as a plain subagent, with no way to send a message, put that summary in your final reply.
+Message the lead: "spec ready: .claude/orchestration/spec.md", with a summary under 500 tokens (keep it under about 300 words): the task ids, which can run in parallel, and the top 3 risks. Point to sections by name; don't paste the spec. If you are running as a plain subagent, with no way to send a message, put that summary in your final reply.

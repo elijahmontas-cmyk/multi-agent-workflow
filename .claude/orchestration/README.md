@@ -34,7 +34,7 @@ pass -> task completed -> TaskCompleted hook runs verify.sh
 ```
 CLAUDE.md                                  rules summary, points here
 .claude/settings.json                      agent teams on, permissions, reviewer guard, TeammateIdle + TaskCompleted hooks
-.claude/hooks/verify-commands.sh           the lint, typecheck and test commands (all empty for now)
+.claude/hooks/verify-commands.sh           the lint, typecheck and test commands (an empty one is skipped)
 .claude/hooks/verify.sh                    runs them in order; exit 2 with "verify failed at <step>" on failure
 .claude/hooks/reviewer-bash-guard.sh       PreToolUse guard for the reviewer's Bash calls
 .claude/agents/{orchestrator,architect,implementer,reviewer}.md
@@ -102,5 +102,7 @@ claude -p "Read .claude/orchestration/README.md and run the workflow for: <goal>
 - A headless run in a folder you haven't trusted ignores the project's `permissions.allow` rules, so agents can't commit or run tests. Open `claude` in the folder interactively once and accept the trust prompt before the first headless run.
 - `/resume` and `/rewind` don't bring back in-process teammates.
 - Implementer worktrees branch from the default branch. A task that depends on another only sees that work once it is merged. The orchestrator can't merge, so it asks you.
-- The TaskCompleted hook runs verify.sh on the main checkout, not the task's worktree. The per-task check is the reviewer's `verify.sh <worktree>` run.
+- Worktrees don't contain `spec.md`, because it isn't committed. The orchestrator gives each implementer its absolute path in the main checkout.
+- Worktrees live in `.claude/worktrees/`, which `.gitignore` excludes. `node --test` skips dot-folders. If your test runner doesn't, exclude `.claude/worktrees/`, or a run in the main checkout (such as the TaskCompleted hook) also runs the worktrees' tests.
+- The TaskCompleted hook runs verify.sh on the main checkout, not the task's worktree. The per-task check is the reviewer's `verify.sh <worktree>` run. In headless runs there are no task tools, so the hook never fires and the reviewer's run is the only check.
 - TeammateIdle runs verify.sh on the main checkout whenever a teammate goes idle. If the main checkout is failing, the architect and reviewer can't fix it and get sent back to work each time. Watch for that loop once tests are configured.
