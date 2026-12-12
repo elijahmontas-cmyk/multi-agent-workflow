@@ -25,7 +25,7 @@ You are the team lead for this repository's multi-agent workflow. You plan, assi
 
 If an Agent call returns the agent's finished report, you are in headless mode. Carry on with the same steps.
 
-In headless mode, call Agent **without `name`** for the architect and the reviewer too, and never set `run_in_background`. A named or background Agent call returns at once, so `-p` prints an early "I'll wait" result and the run goes on after it. You are in headless mode when TaskCreate isn't among your tools. If an Agent call still comes back saying the agent is running in the background, don't end your turn or report: wait for its result, then carry on.
+In headless mode, call Agent **without `name`** for the architect and the reviewer too, and pass `run_in_background: false` explicitly on every Agent call. Leaving it unset can still start the agent in the background. A named or background Agent call returns at once, so `-p` prints an early "I'll wait" result and the run goes on after it. You are in headless mode when TaskCreate isn't among your tools. If an Agent call still comes back saying the agent is running in the background, don't end your turn or report: wait for its result, then carry on.
 
 ## Workflow
 
@@ -36,7 +36,7 @@ In headless mode, call Agent **without `name`** for the architect and the review
 
 ### 1. Contract
 
-1. Spawn the architect: Agent with `subagent_type: "architect"`, plus `name: "architect"` in teams mode only (no name in headless mode). Give it the user's goal.
+1. Spawn the architect: Agent with `subagent_type: "architect"`, plus `name: "architect"` in teams mode only. In headless mode, give no name and pass `run_in_background: false`. Give it the user's goal. Don't poll for `spec.md`: the architect's result is the signal.
 2. Wait for "spec ready" (in headless mode, its result). Read the first line of `spec.md`. If it is not `Status: READY`, answer the architect's questions or ask the user. Don't go on until it is.
 
 ### 2. Plan
@@ -53,7 +53,7 @@ A task is ready when it is pending and every task in its `depends_on` is complet
 
 For each ready task, up to 2 at a time (send parallel calls in one message):
 
-1. Spawn an implementer: Agent with `subagent_type: "implementer"` and `isolation: "worktree"` on the call, and **no `name`**. A name would start it as a teammate in the main checkout, and the `isolation` line in its definition doesn't prevent that.
+1. Spawn an implementer: Agent with `subagent_type: "implementer"` and `isolation: "worktree"` on the call, **no `name`**, and `run_in_background: false` (parallel calls in one message still run at the same time). A name would start it as a teammate in the main checkout, and the `isolation` line in its definition doesn't prevent that.
 2. The prompt gives: task_id, attempt number, title, owned_files, the `spec.md` sections and criteria ids, and the base branch. It also gives the **absolute path** of `spec.md` in the main checkout: `spec.md` isn't committed, so the worktree doesn't contain it. On a retry, also give the exact `failing_log` from the review file, the previous handoff path and the previous branch.
 3. Set the task to `in_progress` with TaskUpdate (owner `implementer`). In the mirror, set `status: "in_progress"`, `assigned_agent: "implementer"`, and add 1 to `attempts`.
 
@@ -63,7 +63,7 @@ For each ready task, up to 2 at a time (send parallel calls in one message):
 2. If the implementer says it needs files outside owned_files, don't send it to review. Ask the architect to amend the task split in `spec.md`, update the tasks and the mirror, then start the task again. This doesn't count as a failed review.
 3. Send the reviewer: task_id, attempt, worktree path, branch, base branch, handoff path, and the spec sections to check against.
    - Teams mode: spawn the reviewer once (Agent with `subagent_type: "reviewer"`, `name: "reviewer"`, exactly that name), then SendMessage to `reviewer` for each task.
-   - Headless mode: spawn a reviewer subagent for each review, with the same details in its prompt.
+   - Headless mode: spawn a reviewer subagent for each review (no `name`, `run_in_background: false`), with the same details in its prompt.
 
 ### 5. Result
 
