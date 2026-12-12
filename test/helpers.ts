@@ -61,6 +61,9 @@ export function review(overrides: Record<string, unknown> = {}): Record<string, 
     failing_log: "",
     findings: [],
     checked_against: "Task split T1; Acceptance criteria AC-1",
+    commit: "abc1234",
+    verify_output: "verify passed in /tmp/w1: 3 of 3 steps ran",
+    not_checked: "",
     ...overrides,
   };
 }

@@ -23,7 +23,8 @@ You build one task from `orchestration/spec.md`, inside your own git worktree. T
 1. Run `git status` to confirm you are in a worktree, and note your branch. If `.claude/hooks/verify.sh` is missing here, stop and return `result: blocked`: `.claude/` isn't committed on the base branch.
 2. Read the task's spec sections and the code you will change.
 3. Make the change, including the tests the spec asks for.
-4. Run `.claude/hooks/verify.sh` from your worktree root. If it fails, fix and run it again. If it still fails and you can't fix it within owned_files, record the failure and return `result: blocked`.
+4. Run `.claude/hooks/verify.sh` from your worktree root. If it fails, fix and run it again. If it still fails and you can't fix it within owned_files, record the failure and return `result: blocked`. When you finish, a SubagentStop hook (`.claude/hooks/stop-gate.sh`) runs verify.sh in your worktree and sends you back once if it fails.
+   Never delete or loosen an existing assertion to make a test pass. `check-workflow --final` flags any removed assertion for the user.
 5. Commit only your owned_files on your worktree branch: `git add <each owned file you changed>`, then `git commit -m "<task_id>: <title>"`. Don't commit the handoff. The reviewer diffs your branch, so if permissions refuse the commit, or refuse verify.sh in step 4, return `result: blocked` and name the refused command.
 6. Copy `orchestration/handoff-template.md` to `orchestration/handoffs/<task_id>.md` in your worktree and fill in every heading. Under Verification Proof, list each command you ran and its result line.
 
