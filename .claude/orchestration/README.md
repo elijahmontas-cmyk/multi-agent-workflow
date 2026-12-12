@@ -34,7 +34,7 @@ pass -> task completed -> TaskCompleted hook runs verify.sh
 ```
 CLAUDE.md                                  rules summary, points here
 .claude/settings.json                      agent teams on, permissions, reviewer guard, TeammateIdle + TaskCompleted hooks
-.claude/hooks/verify-commands.sh           the lint, typecheck and test commands (all empty for now)
+.claude/hooks/verify-commands.sh           the lint, typecheck and test commands (an empty one is skipped)
 .claude/hooks/verify.sh                    runs them in order; exit 2 with "verify failed at <step>" on failure
 .claude/hooks/reviewer-bash-guard.sh       PreToolUse guard for the reviewer's Bash calls
 .claude/agents/{orchestrator,architect,implementer,reviewer}.md

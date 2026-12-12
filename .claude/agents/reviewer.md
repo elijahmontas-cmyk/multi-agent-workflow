@@ -21,7 +21,7 @@ Bash is limited by `.claude/hooks/reviewer-bash-guard.sh`. You may run one comma
 1. Read the task's entry under Task split in `spec.md`, and the acceptance criteria it covers.
 2. Read the handoff at the path you were given.
 3. Run `git diff --name-only <base>...<branch>`. Every changed file must be in the task's owned_files. Then run `git diff <base>...<branch>` and read the change.
-4. Run `.claude/hooks/verify.sh <worktree path>`. It runs lint, typecheck and test in the worktree. If it says some steps are not configured, add a finding saying the review had no automated checks for those steps.
+4. Run `.claude/hooks/verify.sh <worktree path>`. It runs lint, typecheck and test in the worktree. This is how you test a worktree: the guard doesn't allow `cd` or `git -C`. If it says some steps are not configured, add a finding saying the review had no automated checks for those steps.
 5. Check each acceptance criterion against the diff and the test results.
 
 ## Verdict

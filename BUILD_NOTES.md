@@ -28,7 +28,8 @@ Test goal (from the earlier turn): a zero-dependency CommonJS string library wit
 - [x] Fixes from run 1, committed and pushed earlier as `0abacf6`: headless has no task-list tools, and an untrusted folder ignores allow rules.
 - [x] Run 3 (auto mode) finished: success. Findings F1 to F6 and results are below.
 - [x] Fixed F1, F2, F4 and F6 and documented F3 and F5, in commit `fb15e19` on `claude/workflow-test-run`.
-- [ ] Run 4, a confirmation run in the same clone: run 3's artifacts archived to `scratchpad/run3-artifacts`, its task worktrees removed (branches kept), and the fixed files committed to the clone's `main`.
+- [x] Run 4, a confirmation run in the same clone, finished: success. Results are below. Before it, I archived run 3's artifacts to `scratchpad/run3-artifacts`, removed run 3's task worktrees (branches kept), and committed the fixed files to the clone's `main`.
+- [x] Fixed F7 (stale README line) and added a reviewer note on testing a worktree. Re-ran the sanity checks on this repo: JSON valid, script syntax ok, frontmatter parses, guard exit 0 for the test command and 2 for `rm file`, `verify.sh` exit 0.
 - Run 3 timeline:
   - The architect wrote `spec.md` with `Status: READY` before any implementer started, so contract first held. The task split was T1 slugify and T2 truncate, sharing no files and with no dependencies.
   - Two implementers started in parallel, each with `isolation: worktree` and no name, as designed. The worktrees are under `.claude/worktrees/agent-*`.
@@ -57,3 +58,28 @@ Test goal (from the earlier turn): a zero-dependency CommonJS string library wit
 - **Tests per worktree:** `node --test` gives 6/6 for T1 and 5/5 for T2.
 - **Integration:** I merged both branches into an `integration` worktree in the clone. They merged cleanly, `node --test` gives 11/11, and `verify.sh` exits 0.
 - **Independent check:** 24 checks I wrote from the goal text, not the agents' tests (`scratchpad/acceptance/check.js`), all pass on the merged code. They cover case and trim handling, collapsing runs of separators, stripping edge hyphens, a TypeError for 5 kinds of non-string input, unchanged output at or under max, the max-1 plus '…' rule, and a RangeError for 0, -1, 1.5, NaN, Infinity, '3' and null.
+
+## Run 4 results (confirmation run)
+
+- **Outcome:** success, about $0.84. Both tasks passed review on attempt 1, with no retries; run 3 needed one for T2.
+- **F1 confirmed fixed:** both implementer prompts carried the spec's absolute path in the main checkout.
+- **F4 confirmed fixed:** both implementers sent real reports (about 150 tokens each), with commit hashes that match their worktree heads.
+- **F2 confirmed fixed:** the main checkout's `git status` no longer shows `.claude/worktrees/`.
+- **F6 confirmed fixed:** the architect's report was about 478 tokens, and every report was under 500.
+- **Scope:** each branch changed only its owned_files. T1 is `7661c6f`, T2 is `bf166c2`.
+- **Integration:** both branches merged cleanly into `integration4`. `node --test` gives 7/7, `verify.sh` exits 0, and my 24 independent checks pass.
+- **F7, a stale README line:** the README said the check commands were "all empty for now", which contradicted the clone's settings and confused the orchestrator. It now says empty ones are skipped.
+- **A reviewer note, not a defect:** one reviewer said its guard wouldn't let it `cd` into the worktree. That's intended: `verify.sh <worktree>` runs the tests there, and it did. `reviewer.md` now says so.
+- **Run noise I caused:** the spec mentioned an "integration branch" because the architect saw my run 3 `integration` worktree in `git worktree list`. Real runs won't have it.
+
+## More decisions
+
+7. **Rerun once to confirm the fixes.** The fixes change agent behaviour, so confirming them needed a real run, at about $0.84. That's normal session usage, not a new paid service.
+8. **Reuse the trusted clone instead of making a new one**, so no new trust grant was needed. Run 3's artifacts are archived, not deleted, and run 3's task worktrees were removed with `git worktree remove`. All of that was created this session, and the branches are kept.
+9. **Integration and acceptance checks live in scratch space**: the `integration` and `integration4` worktrees, and `scratchpad/acceptance/check.js`. They check the result without adding test code to this repo.
+
+## TODO: needs you
+
+- **Push `claude/workflow-test-run`.** It's committed here and not pushed, because the project's `Bash(git push *)` deny rule blocks it and you've approved each push yourself. The container is temporary, so a patch with every commit on the branch was also sent to you in chat.
+- **Set real check commands once the repo has code:** `LINT_CMD`, `TYPECHECK_CMD` and `TEST_CMD` in `.claude/hooks/verify-commands.sh`, plus matching `Bash(<cmd> *)` allow rules.
+- **Teams mode isn't tested.** Named teammates, messaging and the TeammateIdle and TaskCompleted hooks need an interactive `claude --agent orchestrator` session. Only headless mode could be tested here.
