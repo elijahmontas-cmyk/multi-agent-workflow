@@ -10,6 +10,9 @@ import { checkGraphAgainstSpec, checkTaskGraph, MAX_ATTEMPTS, type GraphTask } f
 
 export const ORCHESTRATION_DIR = ".claude/orchestration";
 
+/** The team limit in orchestrator.md: at most 2 implementers at a time. */
+export const MAX_IMPLEMENTERS = 2;
+
 export interface WorkflowReport {
   issues: Issue[];
   specStatus: ParsedSpec["status"] | "missing";
@@ -64,6 +67,16 @@ export function checkWorkflow(root: string): WorkflowReport {
     });
   }
   if (spec?.status === "READY") issues.push(...checkGraphAgainstSpec(tasks, spec.tasks, graphFile));
+
+  // At most MAX_IMPLEMENTERS implementers at a time (orchestrator.md).
+  const running = tasks.filter((t) => t.status === "in_progress");
+  if (running.length > MAX_IMPLEMENTERS) {
+    const ids = running.map((t) => t.task_id).join(", ");
+    issues.push({
+      file: graphFile,
+      message: `${running.length} tasks are in_progress (${ids}); at most ${MAX_IMPLEMENTERS} implementers run at a time`,
+    });
+  }
 
   // reviews/*.json
   const reviews = new Map<string, Review>();

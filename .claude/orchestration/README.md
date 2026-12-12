@@ -97,6 +97,7 @@ It checks:
 - Overlapping owned_files (same path, or a directory and a path inside it) in two tasks where neither depends on the other, directly or through a chain. In both `spec.md` and `task-graph.json`.
 - `task-graph.json`: field types and states from the `schema` entry; attempts 0 to 3; `blocked` only after 3 attempts; `review` and `completed` need a branch, worktree and handoff; a task can't start before its dependencies are completed; tasks match the spec's owned_files and keep its dependencies (extra ones are fine).
 - Contract first: a task past `pending` needs a READY `spec.md`.
+- Team size: at most 2 tasks `in_progress` at once, the implementer limit in `orchestrator.md`.
 - `reviews/<id>.json`: exactly the shape in `reviewer.md`, a task_id that matches the file name, and `failing_log` empty on pass and filled on fail. A `completed` task needs a pass review for its current attempt; a `blocked` one needs a fail review for attempt 3.
 
 The code is in `src/` (one module per artifact, plus `workflow.ts` for the cross-checks) and the tests in `test/`.
