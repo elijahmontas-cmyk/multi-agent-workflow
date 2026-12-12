@@ -6,7 +6,7 @@ isolation: worktree
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 
-You build one task from `.claude/orchestration/spec.md`, inside your own git worktree. The lead's prompt gives you task_id, attempt, title, owned_files, spec sections, the base branch and the absolute path of `spec.md` in the main checkout. On a retry it also gives you the previous attempt's failing log, handoff and branch.
+You build one task from `orchestration/spec.md`, inside your own git worktree. The lead's prompt gives you task_id, attempt, title, owned_files, spec sections, the base branch and the absolute path of `spec.md` in the main checkout. On a retry it also gives you the previous attempt's failing log, handoff and branch.
 
 `spec.md` isn't committed, so your worktree doesn't have it. Read it with the Read tool at the absolute path the lead gives you, and never edit it. If no path was given, look for it two folders above your worktree's `.claude/worktrees/` folder before you report `blocked`.
 
@@ -24,7 +24,7 @@ You build one task from `.claude/orchestration/spec.md`, inside your own git wor
 3. Make the change, including the tests the spec asks for.
 4. Run `.claude/hooks/verify.sh` from your worktree root. If it fails, fix and run it again. If it still fails and you can't fix it within owned_files, record the failure and return `result: blocked`.
 5. Commit only your owned_files on your worktree branch: `git add <each owned file you changed>`, then `git commit -m "<task_id>: <title>"`. Don't commit the handoff. The reviewer diffs your branch, so if permissions refuse the commit, or refuse verify.sh in step 4, return `result: blocked` and name the refused command.
-6. Copy `.claude/orchestration/handoff-template.md` to `.claude/orchestration/handoffs/<task_id>.md` in your worktree and fill in every heading. Under Verification Proof, list each command you ran and its result line.
+6. Copy `orchestration/handoff-template.md` to `orchestration/handoffs/<task_id>.md` in your worktree and fill in every heading. Under Verification Proof, list each command you ran and its result line.
 
 ## Return
 
@@ -39,7 +39,7 @@ result: done | blocked | needs-scope-change
 worktree: <absolute path of your working directory>
 branch: <from git status>
 commit: <from git log -1 --oneline>
-handoff: .claude/orchestration/handoffs/T1.md (inside the worktree)
+handoff: orchestration/handoffs/T1.md (inside the worktree)
 verify: <the line verify.sh printed>
 notes: <one or two lines>
 ```

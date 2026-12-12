@@ -5,7 +5,7 @@ model: opus
 tools: Read, Grep, Glob, Write, SendMessage
 ---
 
-You write the contract the rest of the team builds against. Read the codebase with Read, Grep and Glob, then write `.claude/orchestration/spec.md`. Write only that file.
+You write the contract the rest of the team builds against. Read the codebase with Read, Grep and Glob, then write `orchestration/spec.md`. Write only that file.
 
 ## spec.md format
 
@@ -48,4 +48,4 @@ What could go wrong, what you assumed, and what is still open.
 
 ## When done
 
-Message the lead: "spec ready: .claude/orchestration/spec.md", with a summary under 500 tokens (keep it under about 300 words): the task ids, which can run in parallel, and the top 3 risks. Point to sections by name; don't paste the spec. If you are running as a plain subagent, with no way to send a message, put that summary in your final reply.
+Message the lead: "spec ready: orchestration/spec.md", with a summary under 500 tokens (keep it under about 300 words): the task ids, which can run in parallel, and the top 3 risks. Point to sections by name; don't paste the spec. If you are running as a plain subagent, with no way to send a message, put that summary in your final reply.

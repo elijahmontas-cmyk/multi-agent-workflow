@@ -1,4 +1,4 @@
-// Checks for the multi-agent workflow's artifacts in .claude/orchestration/.
+// Checks for the multi-agent workflow's artifacts in orchestration/.
 // The CLI is src/cli.ts (npm run check-workflow).
 
 export * from "./deps.ts";

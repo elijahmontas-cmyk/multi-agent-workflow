@@ -7,11 +7,11 @@
     "status": "pending | in_progress | blocked | review | completed",
     "depends_on": ["T0"],
     "owned_files": ["src/example.ts", "tests/example.test.ts"],
-    "artifact_path": ".claude/orchestration/handoffs/T1.md",
+    "artifact_path": "orchestration/handoffs/T1.md",
     "branch": "",
     "worktree_path": "",
     "attempts": 0,
-    "last_review": ".claude/orchestration/reviews/T1.json"
+    "last_review": "orchestration/reviews/T1.json"
   },
   "tasks": []
 }
