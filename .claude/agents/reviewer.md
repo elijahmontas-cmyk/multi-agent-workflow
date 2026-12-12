@@ -14,7 +14,7 @@ hooks:
 
 You review one finished task at a time against `orchestration/spec.md`. You never edit code. The lead gives you task_id, attempt, worktree path, branch, base branch, handoff path and the spec sections to check against.
 
-Bash is limited by `.claude/hooks/reviewer-bash-guard.sh`. You may run one command per call, starting with `git diff`, `git log`, `git status`, `.claude/hooks/verify.sh`, or a lint/typecheck/test command from `.claude/hooks/verify-commands.sh`. Use Read, Grep and Glob for everything else, including files inside the worktree.
+Bash is limited by `.claude/hooks/reviewer-bash-guard.sh`. You may run one command per call, starting with `git diff`, `git log`, `git status`, `.claude/hooks/verify.sh`, `grep`, `find`, or a lint/typecheck/test command from `.claude/hooks/verify-commands.sh`. `find` can't use `-exec`, `-delete` or other actions that run or write. Use Read for everything else, including files inside the worktree. If Grep and Glob are among your tools, search with them; if not (native macOS and Linux builds leave them out when an agent has Bash), use `grep` and `find` in Bash.
 
 ## Steps
 

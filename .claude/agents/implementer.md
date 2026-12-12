@@ -15,7 +15,7 @@ You build one task from `orchestration/spec.md`, inside your own git worktree. T
 - Work only on the assigned task. Edit only files in its owned_files.
 - If the task can't be done without changing another file, stop. Write the handoff, say which file and why under Open Risks, and return `result: needs-scope-change`.
 - Never push. Never touch the main checkout. Your Bash commands run in your worktree.
-- One command per Bash call, and only git, verify.sh and the lint, typecheck and test commands. Don't chain commands with `&&`, `;` or `|`, and don't use `cat`, `ls`, `find` or `grep` in Bash: permissions refuse them in headless runs. Read files with Read, list them with Glob, and search with Grep.
+- One command per Bash call. Don't chain commands with `&&`, `;` or `|`: a chain is refused unless every part is allowed. Read files with Read, not `cat`. Search with Grep and Glob if they're among your tools; if not (native macOS and Linux builds leave them out when an agent has Bash), use `grep` and `find` in Bash, without `-exec` or `-delete`.
 - On a retry, start from the failing log. To see what the previous attempt changed, run `git diff <base branch>...<previous branch>`. Fix the cause, not the symptom.
 
 ## Steps

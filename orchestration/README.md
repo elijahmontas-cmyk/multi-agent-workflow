@@ -119,7 +119,8 @@ The code is in `src/` (one module per artifact, plus `workflow.ts` for the cross
 - The lead can't be swapped: the main session is the lead for its whole life. One team per session.
 - Headless runs have no teammates, and no task-list tools either. There, `task-graph.json` is the only record.
 - In a headless run, a named or background Agent call returns before the agent finishes, and `-p` prints that early reply as a result. The orchestrator spawns every agent without a name and in the foreground when it has no task tools.
-- Headless runs refuse Bash commands that aren't in `permissions.allow`, including chained ones such as `cat a && ls b`. Agents read and list files with Read, Glob and Grep instead.
+- A chained Bash command such as `cat a && ls b` runs without a prompt only when every part is allowed, so the agents run one command per call.
+- On native macOS, Linux and WSL builds, Claude Code leaves the Grep and Glob tools out of any agent that has Bash. The orchestrator, implementer and reviewer then search with `grep` and `find` in Bash, which the reviewer guard allows as single commands (no `find -exec`, `-delete` or other actions that run or write). The architect has no Bash, so it keeps Grep and Glob.
 - A headless run in a folder you haven't trusted ignores the project's `permissions.allow` rules, so agents can't commit or run tests. Open `claude` in the folder interactively once and accept the trust prompt before the first headless run.
 - `/resume` and `/rewind` don't bring back in-process teammates.
 - Implementer worktrees branch from the default branch. A task that depends on another only sees that work once it is merged. The orchestrator can't merge, so it asks you.
