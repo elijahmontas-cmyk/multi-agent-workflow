@@ -35,8 +35,8 @@ const KEYS = [
   "not_checked",
 ] as const;
 
-/** A finding must point at something the review can stand on: a criterion, the file scope, or verify.sh. */
-const FINDING_BASIS = /\bAC-\d+\b|owned_files|verify|^cannot verify:/i;
+/** A finding must point at something the review can stand on: a criterion (AC-n), a quality-bar item (QB-Xn), the file scope, or verify.sh. */
+const FINDING_BASIS = /\bAC-\d+\b|\bQB-[A-Z]\d+\b|owned_files|verify|^cannot verify:/i;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);

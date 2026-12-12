@@ -1,0 +1,1 @@
+add a pure function clamp(n, min, max) in src/clamp.ts that returns n limited to [min, max] and throws a RangeError when min > max or when min or max is NaN, with node:test tests in test/clamp.test.ts. Keep it to a single task.

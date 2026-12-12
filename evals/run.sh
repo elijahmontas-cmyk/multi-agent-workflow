@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Runs one eval task through the whole workflow headless, then grades it, and appends one line to
+# evals/results.jsonl. Run it from the repo root, in a checkout you've trusted once interactively.
+#
+#   Usage: evals/run.sh <task> [label]
+#   task:  a folder name under evals/tasks/ (goal.txt + accept.test.ts)
+#   label: free text kept with the result, for example "before PR 12" or "orchestrator on sonnet"
+#
+# Grading, all recorded:
+#   gate    npm run check-workflow -- --final after the run (exit 0 = pass)
+#   accept  the task's acceptance test, run against each completed task's worktree
+#   pass    gate and accept both pass, and the run didn't end in an error
+#
+# The run's orchestration/ artifacts are moved to evals/runs/<stamp>-<task>/ (gitignored), so the
+# next run starts clean. Worktrees and branches are left in place; the script prints how to remove
+# them. Set CLAUDE_BIN to the claude binary if it isn't on PATH.
+
+set -uo pipefail
+
+task="${1:?usage: evals/run.sh <task> [label]}"
+label="${2:-}"
+dir="evals/tasks/$task"
+[[ -f "$dir/goal.txt" && -f "$dir/accept.test.ts" ]] || { echo "no task at $dir" >&2; exit 1; }
+[[ ! -e orchestration/spec.md ]] || { echo "orchestration/spec.md exists: archive the last run first" >&2; exit 1; }
+command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
+
+claude="${CLAUDE_BIN:-claude}"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+out="evals/runs/$stamp-$task"
+mkdir -p "$out"
+goal="$(cat "$dir/goal.txt")"
+base="$(git rev-parse --abbrev-ref HEAD)"
+version="$(git rev-parse --short HEAD)"
+
+"$claude" -p "Read orchestration/README.md and run the workflow for: $goal" \
+  --agent orchestrator --permission-mode acceptEdits \
+  --max-turns 80 --max-budget-usd 5 \
+  --output-format stream-json --verbose >"$out/stream.jsonl" 2>"$out/stderr.txt"
+result="$(grep '"type":"result"' "$out/stream.jsonl" | tail -n 1)"
+results_count="$(grep -c '"type":"result"' "$out/stream.jsonl")"
+
+gate_out="$(npm run --silent check-workflow -- --final --base "$base" 2>&1)" && gate=pass || gate=fail
+printf '%s\n' "$gate_out" >"$out/gate.txt"
+
+accept=fail
+worktrees="$(jq -r '.tasks[] | select(.status == "completed") | .worktree_path' orchestration/task-graph.json 2>/dev/null)"
+if [[ -n "$worktrees" ]]; then
+  accept=pass
+  while IFS= read -r wt; do
+    if ! EVAL_ROOT="$wt" node --experimental-strip-types --disable-warning=ExperimentalWarning --test "$dir/accept.test.ts" >>"$out/accept.txt" 2>&1; then
+      accept=fail
+    fi
+  done <<<"$worktrees"
+fi
+
+is_error="$(jq -r '.is_error // true' <<<"${result:-{\}}")"
+pass=false
+[[ "$gate" == pass && "$accept" == pass && "$is_error" == false ]] && pass=true
+
+jq -cn \
+  --arg date "$stamp" --arg task "$task" --arg label "$label" --arg version "$version" \
+  --arg gate "$gate" --arg accept "$accept" --argjson pass "$pass" \
+  --argjson results "$results_count" --argjson r "${result:-null}" \
+  '{date: $date, task: $task, label: $label, version: $version, pass: $pass, gate: $gate, accept: $accept,
+    results_in_stream: $results, is_error: ($r.is_error // null), turns: ($r.num_turns // null),
+    cost_usd: ($r.total_cost_usd // null), models: (($r.modelUsage // {}) | keys)}' >>evals/results.jsonl
+tail -n 1 evals/results.jsonl
+
+# Move this run's artifacts out of the way (nothing is deleted).
+for f in spec.md handoffs reviews; do
+  [[ -e "orchestration/$f" ]] && mv "orchestration/$f" "$out/"
+done
+cp orchestration/task-graph.json "$out/" && git checkout -- orchestration/task-graph.json
+echo "Run artifacts: $out"
+git worktree list | grep '/.claude/worktrees/' | while read -r path _; do
+  echo "To remove when done: git worktree remove --force \"$path\""
+done

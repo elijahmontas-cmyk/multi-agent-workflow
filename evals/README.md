@@ -1,0 +1,22 @@
+# Evals
+
+A fixed set of goals with acceptance tests a person wrote, run through the whole workflow, so a change to an agent file can be compared with the version before it.
+
+- `tasks/<name>/goal.txt`: the goal, as you'd pass it to the orchestrator.
+- `tasks/<name>/accept.test.ts`: the person-written check of the result. The team never sees it.
+- `run.sh <task> [label]`: runs one task headless, grades it, appends one line to `results.jsonl` and moves the run's artifacts to `runs/` (gitignored).
+- `results.jsonl`: one line per run (date, task, label, repo version, pass, gate, accept, turns, cost, models). Commit it, so results are kept with the change they measured.
+
+A run passes when `check-workflow --final` passes after it, the acceptance test passes against every completed task's worktree, and the run didn't end in an error.
+
+## Changing an agent file
+
+1. On the branch before your change, run each task once: `evals/run.sh clamp "before"`, and so on.
+2. On your branch, run them again with label `"after"`.
+3. Put both sets of lines in the PR's Evidence section. Don't merge a change that turns a pass into a fail.
+
+Runs cost money (about $0.50 to $1 each for these tasks) and leave worktrees and branches behind; `run.sh` prints how to remove them.
+
+## The seed tasks
+
+`clamp`, `slugify-truncate` (two parallel tasks) and `pluralize` are the goals earlier test runs used. They're small on purpose, to check the workflow, not the model. Add real tasks from the company's work as they come up, each with its own acceptance test, and add a case each time a review or a person finds slop (see `orchestration/QUALITY_BAR.md`).
