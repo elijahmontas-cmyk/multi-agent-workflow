@@ -1,0 +1,77 @@
+diff --git a/src/clamp.ts b/src/clamp.ts
+new file mode 100644
+index 0000000..977429b
+--- /dev/null
++++ b/src/clamp.ts
+@@ -0,0 +1,14 @@
++// Limits n to the closed range [min, max]. Bad bounds are a caller bug.
++
++export function clamp(n: number, min: number, max: number): number {
++  if (Number.isNaN(min) || Number.isNaN(max)) {
++    throw new RangeError(`clamp: bounds must not be NaN (min: ${min}, max: ${max})`);
++  }
++  if (min > max) {
++    throw new RangeError(`clamp: min (${min}) must not be greater than max (${max})`);
++  }
++  if (Number.isNaN(n)) return NaN;
++  if (n < min) return min;
++  if (n > max) return max;
++  return n;
++}
+diff --git a/src/index.ts b/src/index.ts
+index d927104..b12f80e 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -1,6 +1,7 @@
+ // Checks for the multi-agent workflow's artifacts in orchestration/.
+ // The CLI is src/cli.ts (npm run check-workflow).
+ 
++export * from "./clamp.ts";
+ export * from "./deps.ts";
+ export * from "./final.ts";
+ export * from "./issues.ts";
+diff --git a/test/clamp.test.ts b/test/clamp.test.ts
+new file mode 100644
+index 0000000..4b3ae4e
+--- /dev/null
++++ b/test/clamp.test.ts
+@@ -0,0 +1,39 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import * as api from "../src/index.ts";
++import { clamp } from "../src/clamp.ts";
++
++test("returns n when within range", () => {
++  assert.equal(clamp(5, 0, 10), 5);
++  assert.equal(clamp(0, 0, 10), 0);
++  assert.equal(clamp(10, 0, 10), 10);
++  assert.equal(clamp(7, 3, 3), 3);
++});
++
++test("limits n to the bounds", () => {
++  assert.equal(clamp(-3, 0, 10), 0);
++  assert.equal(clamp(42, 0, 10), 10);
++  assert.equal(clamp(Infinity, 0, 10), 10);
++  assert.equal(clamp(-Infinity, 0, 10), 0);
++  assert.equal(clamp(5, -Infinity, Infinity), 5);
++});
++
++test("throws RangeError when min > max", () => {
++  assert.throws(() => clamp(1, 5, 1), RangeError);
++});
++
++test("throws RangeError when a bound is NaN", () => {
++  assert.throws(() => clamp(1, NaN, 10), RangeError);
++  assert.throws(() => clamp(1, 0, NaN), RangeError);
++  assert.throws(() => clamp(1, NaN, NaN), RangeError);
++  assert.throws(() => clamp(NaN, NaN, 10), RangeError);
++});
++
++test("returns NaN when n is NaN", () => {
++  const result = clamp(NaN, 0, 10);
++  assert.ok(Number.isNaN(result));
++});
++
++test("is exported from index", () => {
++  assert.equal(api.clamp, clamp);
++});

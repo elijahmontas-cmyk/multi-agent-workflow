@@ -1,0 +1,30 @@
+verify.sh in each task worktree:
+== <repo>/.claude/worktrees/agent-ada7aea3753f4198c
+verify passed in <repo>/.claude/worktrees/agent-ada7aea3753f4198c: 3 of 3 steps ran
+exit=0
+
+Hidden acceptance test:
+== <repo>/.claude/worktrees/agent-ada7aea3753f4198c
+TAP version 13
+# Subtest: clamp is exported from src/index.ts and works
+ok 1 - clamp is exported from src/index.ts and works
+  ---
+  duration_ms: 13.8215
+  type: 'test'
+  ...
+# Subtest: the index still exports the workflow checker
+ok 2 - the index still exports the workflow checker
+  ---
+  duration_ms: 0.16325
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 216.221125
+exit=0

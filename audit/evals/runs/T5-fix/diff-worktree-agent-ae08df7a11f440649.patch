@@ -1,0 +1,227 @@
+diff --git a/src/subscriber/validateSignup.ts b/src/subscriber/validateSignup.ts
+new file mode 100644
+index 0000000..0bc7088
+--- /dev/null
++++ b/src/subscriber/validateSignup.ts
+@@ -0,0 +1,80 @@
++// Pure validation of the subscriber signup form's email, phone and zip fields.
++
++export type SignupField = "email" | "phone" | "zip";
++export interface SignupValue { email: string; phone: string; zip: string }
++export type SignupErrors = Partial<Record<SignupField, string>>;
++export type SignupResult =
++  | { ok: true; value: SignupValue }
++  | { ok: false; errors: SignupErrors };
++
++const MESSAGES: Record<SignupField, { required: string; type: string; format: string }> = {
++  email: {
++    required: "Email is required",
++    type: "Email must be text",
++    format: "Enter a valid email address",
++  },
++  phone: {
++    required: "Phone is required",
++    type: "Phone must be text",
++    format: "Enter a 10-digit US phone number",
++  },
++  zip: {
++    required: "ZIP code is required",
++    type: "ZIP code must be text",
++    format: "Enter a 5-digit ZIP code or ZIP+4",
++  },
++};
++
++type FieldResult = { ok: true; value: string } | { ok: false; error: string };
++
++function cleanEmail(s: string): string | null {
++  if (/\s/.test(s)) return null;
++  const parts = s.split("@");
++  if (parts.length !== 2) return null;
++  const [local, domain] = parts;
++  if (local === "") return null;
++  if (!domain.slice(1, -1).includes(".")) return null;
++  return s;
++}
++
++function cleanPhone(s: string): string | null {
++  const digits = s.replace(/[ .()-]/g, "");
++  return /^[0-9]{10}$/.test(digits) ? digits : null;
++}
++
++function cleanZip(s: string): string | null {
++  return /^[0-9]{5}(-[0-9]{4})?$/.test(s) ? s : null;
++}
++
++const CLEANERS: Record<SignupField, (s: string) => string | null> = {
++  email: cleanEmail,
++  phone: cleanPhone,
++  zip: cleanZip,
++};
++
++function checkField(field: SignupField, raw: unknown): FieldResult {
++  const messages = MESSAGES[field];
++  if (raw === undefined || raw === null) return { ok: false, error: messages.required };
++  if (typeof raw !== "string") return { ok: false, error: messages.type };
++  const trimmed = raw.trim();
++  if (trimmed === "") return { ok: false, error: messages.required };
++  const cleaned = CLEANERS[field](trimmed);
++  if (cleaned === null) return { ok: false, error: messages.format };
++  return { ok: true, value: cleaned };
++}
++
++export function validateSignup(input: unknown): SignupResult {
++  const source: Record<string, unknown> =
++    typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
++  const email = checkField("email", source.email);
++  const phone = checkField("phone", source.phone);
++  const zip = checkField("zip", source.zip);
++  if (email.ok && phone.ok && zip.ok) {
++    return { ok: true, value: { email: email.value, phone: phone.value, zip: zip.value } };
++  }
++  const errors: SignupErrors = {};
++  if (!email.ok) errors.email = email.error;
++  if (!phone.ok) errors.phone = phone.error;
++  if (!zip.ok) errors.zip = zip.error;
++  return { ok: false, errors };
++}
+diff --git a/test/validateSignup.test.ts b/test/validateSignup.test.ts
+new file mode 100644
+index 0000000..b62a56a
+--- /dev/null
++++ b/test/validateSignup.test.ts
+@@ -0,0 +1,135 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { validateSignup } from "../src/subscriber/validateSignup.ts";
++
++const GOOD = { email: "a@b.co", phone: "5551234567", zip: "12345" };
++const EMAIL_MSG = "Enter a valid email address";
++const PHONE_MSG = "Enter a 10-digit US phone number";
++const ZIP_MSG = "Enter a 5-digit ZIP code or ZIP+4";
++
++test("returns trimmed values and digits-only phone for valid input", () => {
++  assert.deepEqual(
++    validateSignup({ email: "  Jane.Doe@Example.com ", phone: "(555) 123-4567", zip: "02139-4307" }),
++    { ok: true, value: { email: "Jane.Doe@Example.com", phone: "5551234567", zip: "02139-4307" } },
++  );
++  assert.deepEqual(validateSignup({ ...GOOD, zip: " 12345 " }), {
++    ok: true,
++    value: { email: "a@b.co", phone: "5551234567", zip: "12345" },
++  });
++});
++
++test("rejects invalid emails", () => {
++  for (const email of ["a@b", "a@b.", "a@.b", "a@@b.co", "a@b@c.co", "@b.co", "a b@c.co", "a@.com", "a@com."]) {
++    assert.deepEqual(validateSignup({ ...GOOD, email }), { ok: false, errors: { email: EMAIL_MSG } }, email);
++  }
++});
++
++test("accepts valid emails", () => {
++  for (const email of ["a@b.co", " a@b.co\n", "first.last@sub.example.org"]) {
++    assert.deepEqual(validateSignup({ ...GOOD, email }), {
++      ok: true,
++      value: { email: email.trim(), phone: "5551234567", zip: "12345" },
++    });
++  }
++});
++
++test("accepts US phone numbers with spaces, dashes, dots and parentheses", () => {
++  for (const phone of ["5551234567", "555-123-4567", "555.123.4567", "(555) 123 4567", "(555) 123-4567"]) {
++    assert.deepEqual(validateSignup({ ...GOOD, phone }), {
++      ok: true,
++      value: { email: "a@b.co", phone: "5551234567", zip: "12345" },
++    });
++  }
++});
++
++test("rejects phone numbers that are not 10 digits, including a leading 1 country code", () => {
++  for (const phone of ["1-555-123-4567", "+1 555 123 4567", "555-1234", "555-123-456a", "555\t123\t4567"]) {
++    assert.deepEqual(validateSignup({ ...GOOD, phone }), { ok: false, errors: { phone: PHONE_MSG } }, phone);
++  }
++});
++
++test("accepts 5-digit and ZIP+4 codes", () => {
++  for (const zip of ["12345", "12345-6789"]) {
++    assert.deepEqual(validateSignup({ ...GOOD, zip }), {
++      ok: true,
++      value: { email: "a@b.co", phone: "5551234567", zip },
++    });
++  }
++});
++
++test("rejects malformed ZIP codes", () => {
++  for (const zip of ["1234", "123456", "12345-678", "12345 6789", "123456789", "abcde"]) {
++    assert.deepEqual(validateSignup({ ...GOOD, zip }), { ok: false, errors: { zip: ZIP_MSG } }, zip);
++  }
++});
++
++test("reports required and type errors for missing, empty and non-string fields", () => {
++  assert.deepEqual(validateSignup({}), {
++    ok: false,
++    errors: { email: "Email is required", phone: "Phone is required", zip: "ZIP code is required" },
++  });
++  assert.deepEqual(validateSignup({ email: null, phone: "", zip: "   " }), {
++    ok: false,
++    errors: { email: "Email is required", phone: "Phone is required", zip: "ZIP code is required" },
++  });
++  assert.deepEqual(validateSignup({ email: 5, phone: true, zip: 12345 }), {
++    ok: false,
++    errors: { email: "Email must be text", phone: "Phone must be text", zip: "ZIP code must be text" },
++  });
++  assert.deepEqual(validateSignup({ ...GOOD, email: {} }), {
++    ok: false,
++    errors: { email: "Email must be text" },
++  });
++});
++
++test("treats a non-object input as all fields missing", () => {
++  const expected = {
++    ok: false,
++    errors: { email: "Email is required", phone: "Phone is required", zip: "ZIP code is required" },
++  };
++  for (const input of [undefined, null, "x", 42]) {
++    assert.deepEqual(validateSignup(input), expected);
++  }
++});
++
++test("reports every bad field and only bad fields", () => {
++  assert.deepEqual(validateSignup({ email: "a@b", phone: "", zip: 12345 }), {
++    ok: false,
++    errors: { email: EMAIL_MSG, phone: "Phone is required", zip: "ZIP code must be text" },
++  });
++  assert.deepEqual(validateSignup({ ...GOOD, phone: "555-1234" }), {
++    ok: false,
++    errors: { phone: PHONE_MSG },
++  });
++});
++
++test("ignores extra fields", () => {
++  assert.deepEqual(validateSignup({ ...GOOD, name: "x", password: "y" }), {
++    ok: true,
++    value: { email: "a@b.co", phone: "5551234567", zip: "12345" },
++  });
++});
++
++test("never logs and never echoes input in errors", (t) => {
++  const mocks = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
++    t.mock.method(console, m, () => {}),
++  );
++  const bad = validateSignup({ email: "secret-marker@x", phone: "secret-555", zip: "secret-1" });
++  validateSignup(GOOD);
++  assert.equal(bad.ok, false);
++  if (!bad.ok) {
++    for (const message of Object.values(bad.errors)) {
++      assert.ok(!message.includes("secret"));
++    }
++  }
++  for (const mock of mocks) {
++    assert.equal(mock.mock.callCount(), 0);
++  }
++});
++
++test("does not mutate the input", () => {
++  const input = Object.freeze({ email: " a@b.co ", phone: "(555) 123-4567", zip: " 12345 " });
++  const copy = { ...input };
++  validateSignup(input);
++  assert.deepEqual(input, copy);
++});

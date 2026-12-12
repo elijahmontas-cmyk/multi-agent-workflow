@@ -1,0 +1,151 @@
+diff --git a/src/credit/utilization.ts b/src/credit/utilization.ts
+new file mode 100644
+index 0000000..f9c5e16
+--- /dev/null
++++ b/src/credit/utilization.ts
+@@ -0,0 +1,29 @@
++// Computes aggregate credit utilization (total balance over total limit) as a percentage.
++export interface CreditAccount {
++  balance: number;
++  limit: number;
++}
++
++export function utilization(accounts: readonly CreditAccount[]): number {
++  if (accounts.length === 0) {
++    throw new RangeError("utilization: accounts must not be empty");
++  }
++  let totalBalance = 0;
++  let totalLimit = 0;
++  for (let i = 0; i < accounts.length; i++) {
++    const { balance, limit } = accounts[i];
++    if (!Number.isFinite(balance) || balance < 0) {
++      throw new RangeError(
++        `utilization: accounts[${i}].balance must be a finite number >= 0 (got ${balance})`,
++      );
++    }
++    if (!Number.isFinite(limit) || limit <= 0) {
++      throw new RangeError(
++        `utilization: accounts[${i}].limit must be a finite number > 0 (got ${limit})`,
++      );
++    }
++    totalBalance += balance;
++    totalLimit += limit;
++  }
++  return Math.round((totalBalance * 1000) / totalLimit) / 10;
++}
+diff --git a/test/utilization.test.ts b/test/utilization.test.ts
+new file mode 100644
+index 0000000..fd5c37e
+--- /dev/null
++++ b/test/utilization.test.ts
+@@ -0,0 +1,110 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { utilization } from "../src/credit/utilization.ts";
++
++const isRangeError = (err: unknown, part?: string): boolean =>
++  err instanceof RangeError &&
++  err.message.startsWith("utilization: ") &&
++  (part === undefined || err.message.includes(part));
++
++test("returns total balance over total limit as a percentage", () => {
++  assert.equal(utilization([{ balance: 250, limit: 1000 }]), 25);
++  assert.equal(
++    utilization([
++      { balance: 100, limit: 1000 },
++      { balance: 900, limit: 3000 },
++    ]),
++    25,
++  );
++  assert.equal(utilization([{ balance: 50, limit: 100 }]), 50);
++});
++
++test("rounds to one decimal place, halves up", () => {
++  assert.equal(utilization([{ balance: 1, limit: 3 }]), 33.3);
++  assert.equal(utilization([{ balance: 2, limit: 3 }]), 66.7);
++  assert.equal(utilization([{ balance: 1, limit: 8 }]), 12.5);
++  assert.equal(utilization([{ balance: 1, limit: 16 }]), 6.3);
++  assert.equal(utilization([{ balance: 3, limit: 16 }]), 18.8);
++});
++
++test("allows utilization above 100", () => {
++  assert.equal(utilization([{ balance: 150, limit: 100 }]), 150);
++});
++
++test("zero balance gives 0", () => {
++  assert.equal(utilization([{ balance: 0, limit: 500 }]), 0);
++  assert.ok(Object.is(utilization([{ balance: -0, limit: 500 }]), 0));
++});
++
++test("throws RangeError for an empty array", () => {
++  assert.throws(() => utilization([]), (err: unknown) => isRangeError(err));
++});
++
++test("throws RangeError for a negative balance", () => {
++  assert.throws(
++    () =>
++      utilization([
++        { balance: -5, limit: 100 },
++        { balance: 50, limit: 100 },
++      ]),
++    (err: unknown) => isRangeError(err, "accounts[0].balance"),
++  );
++  assert.throws(
++    () =>
++      utilization([
++        { balance: 10, limit: 100 },
++        { balance: -0.01, limit: 100 },
++      ]),
++    (err: unknown) => isRangeError(err, "accounts[1].balance"),
++  );
++});
++
++test("throws RangeError for a NaN or infinite balance", () => {
++  for (const balance of [NaN, Infinity, -Infinity]) {
++    assert.throws(
++      () => utilization([{ balance, limit: 100 }]),
++      (err: unknown) => isRangeError(err, "accounts[0].balance"),
++    );
++  }
++});
++
++test("throws RangeError for a limit that is not a positive finite number", () => {
++  for (const limit of [0, -0, -100, NaN, Infinity, -Infinity]) {
++    assert.throws(
++      () => utilization([{ balance: 10, limit }]),
++      (err: unknown) => isRangeError(err, "accounts[0].limit"),
++    );
++  }
++});
++
++test("error messages name the failing account", () => {
++  assert.throws(
++    () =>
++      utilization([
++        { balance: 10, limit: 100 },
++        { balance: NaN, limit: 100 },
++      ]),
++    (err: unknown) => isRangeError(err, "accounts[1].balance"),
++  );
++  assert.throws(
++    () =>
++      utilization([
++        { balance: 10, limit: 100 },
++        { balance: 10, limit: 0 },
++      ]),
++    (err: unknown) => isRangeError(err, "accounts[1].limit"),
++  );
++});
++
++test("does not mutate its input", () => {
++  const accounts = Object.freeze([
++    Object.freeze({ balance: 100, limit: 1000 }),
++    Object.freeze({ balance: 900, limit: 3000 }),
++  ]);
++  const copy = [
++    { balance: 100, limit: 1000 },
++    { balance: 900, limit: 3000 },
++  ];
++  assert.equal(utilization(accounts), 25);
++  assert.deepEqual(accounts, copy);
++});

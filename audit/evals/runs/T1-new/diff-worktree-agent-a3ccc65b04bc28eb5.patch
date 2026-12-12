@@ -1,0 +1,91 @@
+diff --git a/src/clamp.ts b/src/clamp.ts
+new file mode 100644
+index 0000000..bf5b7dc
+--- /dev/null
++++ b/src/clamp.ts
+@@ -0,0 +1,20 @@
++/**
++ * Limit `n` to the closed range [min, max].
++ * Throws RangeError if min or max is NaN, or if min > max.
++ * A NaN `n` is returned unchanged.
++ */
++export function clamp(n: number, min: number, max: number): number {
++  if (Number.isNaN(min) || Number.isNaN(max)) {
++    throw new RangeError(
++      `clamp: min and max must not be NaN (got min=${min}, max=${max})`,
++    );
++  }
++  if (min > max) {
++    throw new RangeError(
++      `clamp: min (${min}) must not be greater than max (${max})`,
++    );
++  }
++  if (n < min) return min;
++  if (n > max) return max;
++  return n;
++}
+diff --git a/test/clamp.test.ts b/test/clamp.test.ts
+new file mode 100644
+index 0000000..0075f25
+--- /dev/null
++++ b/test/clamp.test.ts
+@@ -0,0 +1,59 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { clamp } from "../src/clamp.ts";
++
++const isBadRange = (err: unknown): boolean =>
++  err instanceof RangeError && err.message.length > 0;
++
++test("clamp is a named function export", () => {
++  assert.equal(typeof clamp, "function");
++  assert.equal(clamp.length, 3);
++});
++
++test("clamp returns n within, min below, max above the range", () => {
++  assert.equal(clamp(5, 0, 10), 5);
++  assert.equal(clamp(-3, 0, 10), 0);
++  assert.equal(clamp(42, 0, 10), 10);
++  assert.equal(clamp(0, 0, 10), 0);
++  assert.equal(clamp(10, 0, 10), 10);
++  assert.equal(clamp(1.5, 1.25, 1.75), 1.5);
++});
++
++test("clamp with min === max returns that value", () => {
++  assert.equal(clamp(7, 3, 3), 3);
++  assert.equal(clamp(-7, 3, 3), 3);
++  assert.equal(clamp(3, 3, 3), 3);
++});
++
++test("clamp returns NaN when n is NaN and bounds are valid", () => {
++  assert.ok(Number.isNaN(clamp(NaN, 0, 10)));
++});
++
++test("clamp handles infinite n and infinite bounds", () => {
++  assert.equal(clamp(Infinity, 0, 10), 10);
++  assert.equal(clamp(-Infinity, 0, 10), 0);
++  assert.equal(clamp(5, -Infinity, Infinity), 5);
++  assert.equal(clamp(Infinity, 0, Infinity), Infinity);
++  assert.equal(clamp(-1e308, -Infinity, 0), -1e308);
++  assert.equal(clamp(0, Infinity, Infinity), Infinity);
++});
++
++test("clamp preserves signed zero", () => {
++  assert.ok(Object.is(clamp(-0, 0, 1), -0));
++  assert.ok(Object.is(clamp(0, -0, 1), 0));
++  assert.ok(Object.is(clamp(-5, -0, 1), -0));
++  assert.ok(Object.is(clamp(1, -0, 0), 0));
++});
++
++test("clamp throws RangeError when min > max", () => {
++  assert.throws(() => clamp(1, 5, 1), isBadRange);
++  assert.throws(() => clamp(0, Infinity, -Infinity), isBadRange);
++});
++
++test("clamp throws RangeError when min or max is NaN", () => {
++  assert.throws(() => clamp(1, NaN, 10), isBadRange);
++  assert.throws(() => clamp(1, 0, NaN), isBadRange);
++  assert.throws(() => clamp(1, NaN, NaN), isBadRange);
++  assert.throws(() => clamp(NaN, 5, 1), isBadRange);
++  assert.throws(() => clamp(NaN, NaN, 1), isBadRange);
++});

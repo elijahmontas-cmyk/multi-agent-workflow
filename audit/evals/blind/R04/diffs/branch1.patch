@@ -1,0 +1,60 @@
+diff --git a/src/text/slugify.ts b/src/text/slugify.ts
+new file mode 100644
+index 0000000..df208f5
+--- /dev/null
++++ b/src/text/slugify.ts
+@@ -0,0 +1,7 @@
++export function slugify(s: string): string {
++  return s
++    .toLowerCase()
++    .trim()
++    .replace(/[^a-z0-9]+/g, "-")
++    .replace(/^-+|-+$/g, "");
++}
+diff --git a/test/slugify.test.ts b/test/slugify.test.ts
+new file mode 100644
+index 0000000..85ea7a8
+--- /dev/null
++++ b/test/slugify.test.ts
+@@ -0,0 +1,41 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { slugify } from "../src/text/slugify.ts";
++
++test("slugify lowercases and joins words with a hyphen", () => {
++  assert.equal(slugify("Hello World"), "hello-world");
++});
++
++test("slugify trims and collapses punctuation runs", () => {
++  assert.equal(slugify("  Hello,   World!  "), "hello-world");
++});
++
++test("slugify strips leading and trailing separators", () => {
++  assert.equal(slugify("--Foo__Bar--"), "foo-bar");
++});
++
++test("slugify treats dots as separators", () => {
++  assert.equal(slugify("Version 2.0 Release"), "version-2-0-release");
++});
++
++test("slugify treats non-ASCII letters as separators", () => {
++  assert.equal(slugify("Café au lait"), "caf-au-lait");
++});
++
++test("slugify collapses underscores and hyphens", () => {
++  assert.equal(slugify("a__b--c"), "a-b-c");
++});
++
++test("slugify returns empty string for empty, whitespace and symbol-only input", () => {
++  assert.equal(slugify(""), "");
++  assert.equal(slugify("   "), "");
++  assert.equal(slugify("!!!"), "");
++});
++
++test("slugify output matches the slug pattern and is idempotent", () => {
++  for (const x of ["Hello World", "--Foo__Bar--", "Café au lait", "!!!", ""]) {
++    const out = slugify(x);
++    assert.match(out, /^([a-z0-9]+(-[a-z0-9]+)*)?$/);
++    assert.equal(slugify(out), out);
++  }
++});

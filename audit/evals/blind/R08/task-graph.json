@@ -1,0 +1,32 @@
+{
+  "schema": {
+    "task_id": "T1",
+    "builtin_task_id": "1",
+    "title": "Short imperative title",
+    "assigned_agent": "implementer",
+    "status": "pending | in_progress | blocked | review | completed",
+    "depends_on": ["T0"],
+    "owned_files": ["src/example.ts", "tests/example.test.ts"],
+    "artifact_path": "orchestration/handoffs/T1.md",
+    "branch": "",
+    "worktree_path": "",
+    "attempts": 0,
+    "last_review": "orchestration/reviews/T1.json"
+  },
+  "tasks": [
+    {
+      "task_id": "T1",
+      "builtin_task_id": "",
+      "title": "Add validateSignup and its node:test tests",
+      "assigned_agent": "implementer",
+      "status": "completed",
+      "depends_on": [],
+      "owned_files": ["src/subscriber/validateSignup.ts", "test/validateSignup.test.ts"],
+      "artifact_path": "orchestration/handoffs/T1.md",
+      "branch": "worktree-agent-ae24f6f6e5825d7b5",
+      "worktree_path": "<repo>/.claude/worktrees/agent-ae24f6f6e5825d7b5",
+      "attempts": 1,
+      "last_review": "orchestration/reviews/T1.json"
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+diff --git a/src/credit/utilization.ts b/src/credit/utilization.ts
+new file mode 100644
+index 0000000..f779dd2
+--- /dev/null
++++ b/src/credit/utilization.ts
+@@ -0,0 +1,33 @@
++export interface Account {
++  balance: number;
++  limit: number;
++}
++
++export function utilization(accounts: readonly Account[]): number {
++  if (!Array.isArray(accounts) || accounts.length === 0) {
++    throw new RangeError("accounts must be a non-empty array");
++  }
++  for (let i = 0; i < accounts.length; i++) {
++    const account: unknown = accounts[i];
++    if (account === null || typeof account !== "object") {
++      throw new RangeError(`accounts[${i}] must be an object`);
++    }
++    const { balance, limit } = account as { balance?: unknown; limit?: unknown };
++    if (typeof balance !== "number" || !Number.isFinite(balance) || balance < 0) {
++      throw new RangeError(`accounts[${i}].balance must be a finite number >= 0`);
++    }
++    if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0) {
++      throw new RangeError(`accounts[${i}].limit must be a finite number > 0`);
++    }
++  }
++  let totalBalance = 0;
++  let totalLimit = 0;
++  for (const account of accounts) {
++    totalBalance += account.balance;
++    totalLimit += account.limit;
++  }
++  if (!Number.isFinite(totalBalance) || !Number.isFinite(totalLimit)) {
++    throw new RangeError("total balance or total limit is not finite");
++  }
++  return Math.round((totalBalance / totalLimit) * 1000) / 10;
++}
+diff --git a/test/utilization.test.ts b/test/utilization.test.ts
+new file mode 100644
+index 0000000..3100000
+--- /dev/null
++++ b/test/utilization.test.ts
+@@ -0,0 +1,102 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { utilization, type Account } from "../src/credit/utilization.ts";
++
++const bad = (v: unknown): Account[] => v as Account[];
++
++test("returns total balance over total limit as a percentage", () => {
++  assert.equal(utilization([{ balance: 250, limit: 1000 }]), 25);
++  assert.equal(
++    utilization([
++      { balance: 500, limit: 1000 },
++      { balance: 250, limit: 4000 },
++    ]),
++    15,
++  );
++});
++
++test("rounds to one decimal place", () => {
++  assert.equal(utilization([{ balance: 1, limit: 3 }]), 33.3);
++  assert.equal(utilization([{ balance: 2, limit: 3 }]), 66.7);
++});
++
++test("rounds exact ties up", () => {
++  assert.equal(utilization([{ balance: 1, limit: 16 }]), 6.3);
++  assert.equal(utilization([{ balance: 3, limit: 16 }]), 18.8);
++});
++
++test("allows balance above limit", () => {
++  assert.equal(utilization([{ balance: 1500, limit: 1000 }]), 150);
++});
++
++test("returns 0 when all balances are 0", () => {
++  assert.ok(Object.is(utilization([{ balance: 0, limit: 500 }]), 0));
++  assert.ok(Object.is(utilization([{ balance: -0, limit: 500 }, { balance: 0, limit: 1 }]), 0));
++});
++
++test("throws RangeError for an empty or non-array input", () => {
++  assert.throws(() => utilization([]), RangeError);
++  assert.throws(() => utilization(bad(undefined)), RangeError);
++  assert.throws(() => utilization(bad({})), RangeError);
++});
++
++test("throws RangeError for an invalid balance", () => {
++  const values: unknown[] = [-1, NaN, Infinity, -Infinity, "10", null, undefined, 10n];
++  for (const balance of values) {
++    assert.throws(
++      () => utilization(bad([{ balance: 1, limit: 10 }, { balance, limit: 10 }])),
++      (e: unknown) => e instanceof RangeError && e.message.includes("accounts[1]"),
++    );
++  }
++  assert.throws(
++    () => utilization(bad([{ limit: 10 }])),
++    (e: unknown) => e instanceof RangeError && e.message.includes("accounts[0]"),
++  );
++  assert.equal(utilization([{ balance: 0, limit: 10 }]), 0);
++});
++
++test("throws RangeError for an invalid limit", () => {
++  const values: unknown[] = [0, -0, -5, NaN, Infinity, "10", null, undefined];
++  for (const limit of values) {
++    assert.throws(
++      () => utilization(bad([{ balance: 1, limit }])),
++      (e: unknown) => e instanceof RangeError && e.message.includes("accounts[0]"),
++    );
++  }
++  assert.throws(
++    () => utilization(bad([{ balance: 1, limit: 10 }, { balance: 1 }])),
++    (e: unknown) => e instanceof RangeError && e.message.includes("accounts[1]"),
++  );
++});
++
++test("throws RangeError for a non-object account", () => {
++  for (const item of [null, 5, "x", undefined]) {
++    assert.throws(
++      () => utilization(bad([{ balance: 1, limit: 10 }, item])),
++      (e: unknown) => e instanceof RangeError && e.message.includes("accounts[1]"),
++    );
++  }
++});
++
++test("throws RangeError when totals overflow", () => {
++  assert.throws(
++    () =>
++      utilization([
++        { balance: Number.MAX_VALUE, limit: 1 },
++        { balance: Number.MAX_VALUE, limit: 1 },
++      ]),
++    RangeError,
++  );
++});
++
++test("does not mutate its input", () => {
++  const input: Account[] = [
++    { balance: 500, limit: 1000 },
++    { balance: 250, limit: 4000 },
++  ];
++  const copy = structuredClone(input);
++  const first = utilization(input);
++  assert.deepEqual(input, copy);
++  assert.equal(utilization(input), first);
++  assert.deepEqual(input, copy);
++});

@@ -1,0 +1,3 @@
+<home>/Claude Code Agent Team/eval-runs/T2-fix                                            f5dfb69 [main]
+<home>/Claude Code Agent Team/eval-runs/T2-fix/.claude/worktrees/agent-a24ad0daeabfc3801  0fe21a5 [worktree-agent-a24ad0daeabfc3801]
+<home>/Claude Code Agent Team/eval-runs/T2-fix/.claude/worktrees/agent-a7bca79276b045558  d44390b [worktree-agent-a7bca79276b045558]

@@ -1,0 +1,38 @@
+* 224ad87 T1: Add formatMoney and its node:test tests
+* f5dfb69 eval: hide evals/tasks from the team
+* 3048f36 Agents: architect decides missing, wrong-type and extra inputs; lead quotes check lines in its report
+*   6417aeb Merge pull request #14 from elijahmontas-cmyk/claude/audit-quality-evals
+|\  
+| * be18148 Quality bar, examples and an eval set
+* | 604b3ad Merge pull request #13 from elijahmontas-cmyk/claude/audit-limits
+|\| 
+| * 4e1488a Limits and stop paths: turn and spend caps, bounded loops, blocked routes, honest stop reports
+* | 44ac2b0 Merge pull request #12 from elijahmontas-cmyk/claude/audit-gates
+|\| 
+| * 91cef79 Gates: re-check every completed branch, scope each agent's writes, block stops while checks fail
+* |   dab8921 Merge pull request #15 from elijahmontas-cmyk/claude/audit-github
+|\ \  
+| |/  
+|/|   
+| * cdcbd31 GitHub: CI for every PR, CODEOWNERS for the team's rules, PR template
+|/  
+* 8fd078c Orchestrator: pass run_in_background: false explicitly on Agent calls (#11)
+* a101a20 Search with grep and find when native builds leave out Grep and Glob (#10)
+* 904f9b2 Headless runs: spawn agents unnamed and in the foreground; one Bash command per call (#9)
+* 748cd88 Move orchestration artifacts out of .claude/ so agents can write them (#8)
+* 6861997 Move orchestration artifacts out of .claude/ so agents can write them (#8)
+* e31d380 Test the shell hooks: verify.sh and reviewer-bash-guard.sh (#7)
+* 8bfd3a3 check-workflow: flag more than 2 implementers at a time (#6)
+* bc12e3a Add check-workflow: validate spec, task graph and reviews against the workflow rules (#5)
+* d6156ef verify.sh: install dependencies when node_modules is missing or manifests changed (#4)
+* 0a3bbeb Set lint, typecheck and test commands for the workflow (#2)
+* 759de09 Add minimal TypeScript scaffold so lint, typecheck and test pass (#3)
+*   839169a Merge pull request #1: Fix workflow defects found in a headless test run
+|\  
+| * 9fef56f Run 4 confirms the fixes; fix stale README line, clarify reviewer testing
+| * 91b3e67 BUILD_NOTES: run 3 done, run 4 started
+| * fb15e19 Fix workflow defects found in a headless test run
+| * a0f5c86 Add BUILD_NOTES.md: plan and decisions for the workflow test run
+|/  
+* 0abacf6 Document headless gaps found in a test run
+* d39c5ab Add multi-agent workflow: orchestrator, architect, implementer, reviewer

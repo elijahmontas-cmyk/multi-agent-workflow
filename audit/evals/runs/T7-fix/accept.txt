@@ -1,0 +1,18 @@
+== <home>/Claude Code Agent Team/eval-runs/T7-fix/.claude/worktrees/agent-aec8db0e911f45f42
+TAP version 13
+# Subtest: formatMoney is a function when the file exists
+ok 1 - formatMoney is a function when the file exists
+  ---
+  duration_ms: 4.367125
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 200.772125
+exit=0

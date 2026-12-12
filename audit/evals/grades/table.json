@@ -1,0 +1,163 @@
+{
+ "T5-fix": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes",
+   "yes"
+  ],
+  0
+ ],
+ "T7-fix": [
+  [
+   "yes",
+   "n/a",
+   "yes",
+   "yes"
+  ],
+  0
+ ],
+ "T4-old": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes"
+  ],
+  1
+ ],
+ "T1-old": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes",
+   "no"
+  ],
+  2
+ ],
+ "T3-new": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes"
+  ],
+  0
+ ],
+ "T3-old": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "no"
+  ],
+  1
+ ],
+ "T2-new": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "no",
+   "yes"
+  ],
+  1
+ ],
+ "T1-new": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes",
+   "yes"
+  ],
+  0
+ ],
+ "T2-old": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "no",
+   "yes"
+  ],
+  1
+ ],
+ "T5-new": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes",
+   "no"
+  ],
+  0
+ ],
+ "T4-new": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes"
+  ],
+  1
+ ],
+ "T7-old": [
+  [
+   "yes",
+   "n/a",
+   "yes",
+   "no"
+  ],
+  2
+ ],
+ "T6-old": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "no"
+  ],
+  1
+ ],
+ "T7-new": [
+  [
+   "yes",
+   "n/a",
+   "yes",
+   "no"
+  ],
+  1
+ ],
+ "T6-new": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes"
+  ],
+  1
+ ],
+ "T5-old": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "yes",
+   "no"
+  ],
+  1
+ ],
+ "T2-fix": [
+  [
+   "yes",
+   "yes",
+   "yes",
+   "no",
+   "yes"
+  ],
+  1
+ ]
+}

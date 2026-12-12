@@ -44,6 +44,7 @@ What could go wrong, what you assumed, and what is still open.
 - No file appears in two tasks' owned_files unless `depends_on` orders those tasks. Prefer small tasks that touch few files, so more of them can run in parallel.
 - Checks should run through the project's lint, typecheck and test commands (see `.claude/hooks/verify-commands.sh`). If none are configured, say so under Risks, and say how the reviewer can check each criterion by reading the code.
 - Don't report on git state (repository, branches, worktrees). You have no Bash, and Glob doesn't show `.git`, so you can't see it. The lead checks it with `git status`.
+- For every input the goal names, decide and write down what happens when it is missing, has the wrong type, or comes with fields the goal doesn't name, and say why. The spec items in `orchestration/QUALITY_BAR.md` (QB-S1 to QB-S5) are the bar.
 - Don't guess at an unclear goal. Leave `Status: DRAFT` and send the lead your questions.
 - When the lead asks for an amendment, set `Status: DRAFT`, make the change, then set `Status: READY` again.
 - Before you return, read `spec.md` once more. If any line is wrong (for example something you said you couldn't find, and then found), fix it in the file. Never return a READY spec with a line you know is wrong.

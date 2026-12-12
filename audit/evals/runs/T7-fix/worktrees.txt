@@ -1,0 +1,2 @@
+<home>/Claude Code Agent Team/eval-runs/T7-fix                                            f5dfb69 [main]
+<home>/Claude Code Agent Team/eval-runs/T7-fix/.claude/worktrees/agent-aec8db0e911f45f42  224ad87 [worktree-agent-aec8db0e911f45f42]

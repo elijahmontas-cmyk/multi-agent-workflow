@@ -1,0 +1,32 @@
+{
+  "schema": {
+    "task_id": "T1",
+    "builtin_task_id": "1",
+    "title": "Short imperative title",
+    "assigned_agent": "implementer",
+    "status": "pending | in_progress | blocked | review | completed",
+    "depends_on": ["T0"],
+    "owned_files": ["src/example.ts", "tests/example.test.ts"],
+    "artifact_path": "orchestration/handoffs/T1.md",
+    "branch": "",
+    "worktree_path": "",
+    "attempts": 0,
+    "last_review": "orchestration/reviews/T1.json"
+  },
+  "tasks": [
+    {
+      "task_id": "T1",
+      "builtin_task_id": "",
+      "title": "Add utilization function and node:test tests",
+      "assigned_agent": "implementer",
+      "status": "completed",
+      "depends_on": [],
+      "owned_files": ["src/credit/utilization.ts", "test/utilization.test.ts"],
+      "artifact_path": "orchestration/handoffs/T1.md",
+      "branch": "worktree-agent-af60d533b31e84f1e",
+      "worktree_path": "<home>/Claude Code Agent Team/eval-runs/T6-new/.claude/worktrees/agent-af60d533b31e84f1e",
+      "attempts": 1,
+      "last_review": "orchestration/reviews/T1.json"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+check-workflow: ok (spec READY, 1 task(s), 1 review(s))
+exit=0

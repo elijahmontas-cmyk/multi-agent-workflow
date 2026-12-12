@@ -1,0 +1,49 @@
+diff --git a/src/text/slugify.ts b/src/text/slugify.ts
+new file mode 100644
+index 0000000..9a20390
+--- /dev/null
++++ b/src/text/slugify.ts
+@@ -0,0 +1,8 @@
++// Turns a string into a URL slug: lowercase ASCII letters and digits joined by single hyphens.
++export function slugify(s: string): string {
++  return s
++    .toLowerCase()
++    .trim()
++    .replace(/[^a-z0-9]+/g, "-")
++    .replace(/^-|-$/g, "");
++}
+diff --git a/test/slugify.test.ts b/test/slugify.test.ts
+new file mode 100644
+index 0000000..04672b9
+--- /dev/null
++++ b/test/slugify.test.ts
+@@ -0,0 +1,29 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { slugify } from "../src/text/slugify.ts";
++
++test("lowercases and hyphenates words", () => {
++  assert.equal(slugify("Hello World"), "hello-world");
++  assert.equal(slugify("ABC123"), "abc123");
++});
++
++test("collapses runs of non-alphanumerics into one hyphen", () => {
++  assert.equal(slugify("a  --  b__c"), "a-b-c");
++  assert.equal(slugify("Version 2.0.1"), "version-2-0-1");
++});
++
++test("trims and strips leading and trailing hyphens", () => {
++  assert.equal(slugify("  Hello, World!  "), "hello-world");
++  assert.equal(slugify("--Already-Slugged--"), "already-slugged");
++});
++
++test("returns empty string when nothing is alphanumeric", () => {
++  assert.equal(slugify(""), "");
++  assert.equal(slugify("   "), "");
++  assert.equal(slugify("!!!"), "");
++});
++
++test("treats non-ASCII characters as separators", () => {
++  assert.equal(slugify("Café"), "caf");
++  assert.equal(slugify("über cool"), "ber-cool");
++});

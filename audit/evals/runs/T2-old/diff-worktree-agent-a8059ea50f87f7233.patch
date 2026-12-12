@@ -1,0 +1,63 @@
+diff --git a/src/text/truncate.ts b/src/text/truncate.ts
+new file mode 100644
+index 0000000..38b0b28
+--- /dev/null
++++ b/src/text/truncate.ts
+@@ -0,0 +1,9 @@
++export function truncate(s: string, max: number): string {
++  if (!Number.isInteger(max) || max < 1) {
++    throw new RangeError(`max must be an integer >= 1, got ${String(max)}`);
++  }
++  if (s.length <= max) {
++    return s;
++  }
++  return s.slice(0, max - 1) + "…";
++}
+diff --git a/test/truncate.test.ts b/test/truncate.test.ts
+new file mode 100644
+index 0000000..ef32ef2
+--- /dev/null
++++ b/test/truncate.test.ts
+@@ -0,0 +1,42 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { truncate } from "../src/text/truncate.ts";
++
++test("returns short strings unchanged", () => {
++  assert.equal(truncate("hello", 10), "hello");
++});
++
++test("returns a string exactly at the limit unchanged", () => {
++  assert.equal(truncate("hello", 5), "hello");
++});
++
++test("cuts longer strings to max characters ending in an ellipsis", () => {
++  const result = truncate("hello world", 5);
++  assert.equal(result, "hell…");
++  assert.equal(result.length, 5);
++});
++
++test("max 1 gives only the ellipsis", () => {
++  assert.equal(truncate("hello", 1), "…");
++});
++
++test("empty string stays empty", () => {
++  assert.equal(truncate("", 3), "");
++});
++
++test("throws RangeError when max is below 1", () => {
++  assert.throws(() => truncate("hi", 0), RangeError);
++  assert.throws(() => truncate("hi", -1), RangeError);
++});
++
++test("throws RangeError when max is not an integer", () => {
++  assert.throws(() => truncate("hi", 2.5), RangeError);
++  assert.throws(() => truncate("hi", NaN), RangeError);
++  assert.throws(() => truncate("hi", Infinity), RangeError);
++  assert.throws(() => truncate("hi", -Infinity), RangeError);
++});
++
++test("validates max before the length check", () => {
++  assert.throws(() => truncate("", 0), RangeError);
++  assert.throws(() => truncate("a", NaN), RangeError);
++});
