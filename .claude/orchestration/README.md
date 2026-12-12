@@ -35,7 +35,7 @@ pass -> task completed -> TaskCompleted hook runs verify.sh
 CLAUDE.md                                  rules summary, points here
 .claude/settings.json                      agent teams on, permissions, reviewer guard, TeammateIdle + TaskCompleted hooks
 .claude/hooks/verify-commands.sh           the lint, typecheck and test commands (an empty one is skipped)
-.claude/hooks/verify.sh                    runs them in order; exit 2 with "verify failed at <step>" on failure
+.claude/hooks/verify.sh                    installs deps if needed, runs them in order; exit 2 with "verify failed at <step>" on failure
 .claude/hooks/reviewer-bash-guard.sh       PreToolUse guard for the reviewer's Bash calls
 .claude/agents/{orchestrator,architect,implementer,reviewer}.md
 .claude/orchestration/spec.md              the contract (written by the architect)
@@ -56,6 +56,7 @@ The built-in task list is the source of truth. It has three states: pending, in 
 1. Make this a git repository with at least one commit, and commit `.claude/` and `CLAUDE.md`. Worktrees branch from the default branch, so an uncommitted `.claude/` is missing from every implementer's worktree.
 2. Set `LINT_CMD`, `TYPECHECK_CMD` and `TEST_CMD` in `.claude/hooks/verify-commands.sh`. Add each one to `permissions.allow` in `.claude/settings.json` as `"Bash(<command> *)"`.
 3. Install `jq`. The reviewer guard blocks the reviewer's every command without it.
+4. Nothing to do for dependencies in fresh worktrees. When the target has a `package.json`, verify.sh runs `npm ci` (or `npm install` with no lock file) before lint, but only when `node_modules` is missing or `package.json`/`package-lock.json` changed since its last install. Agents don't run npm themselves, so no extra allow rule is needed. The first run in each worktree needs registry access. Override with `INSTALL_CMD` in verify-commands.sh, or set it to `""` to skip the step.
 
 ### Settings beyond the base spec
 
