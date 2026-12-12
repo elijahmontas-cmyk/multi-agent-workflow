@@ -1,4 +1,4 @@
-// Checks .claude/orchestration/task-graph.json against its schema entry and the rules in orchestrator.md.
+// Checks orchestration/task-graph.json against its schema entry and the rules in orchestrator.md.
 
 import { graphProblems } from "./deps.ts";
 import type { Issue } from "./issues.ts";

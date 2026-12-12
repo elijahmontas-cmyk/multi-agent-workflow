@@ -1,4 +1,4 @@
-// Checks .claude/orchestration/reviews/<task_id>.json against the shape in reviewer.md.
+// Checks orchestration/reviews/<task_id>.json against the shape in reviewer.md.
 
 import type { Issue } from "./issues.ts";
 

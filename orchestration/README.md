@@ -20,7 +20,7 @@ pass -> task completed -> TaskCompleted hook runs verify.sh
 
 | Agent | Runs as | Model | Writes |
 |---|---|---|---|
-| orchestrator | the main session, as lead (`--agent orchestrator`) | opus | `.claude/orchestration/` only |
+| orchestrator | the main session, as lead (`--agent orchestrator`) | opus | `orchestration/` only |
 | architect | named teammate `architect` (a subagent when headless) | opus | `spec.md` only |
 | reviewer | named teammate `reviewer` (a subagent when headless) | sonnet | `reviews/<task_id>.json` only |
 | implementer | a subagent with worktree isolation, one per task, no name | sonnet | its task's owned_files, plus its handoff inside its worktree |
@@ -38,11 +38,11 @@ CLAUDE.md                                  rules summary, points here
 .claude/hooks/verify.sh                    installs deps if needed, runs them in order; exit 2 with "verify failed at <step>" on failure
 .claude/hooks/reviewer-bash-guard.sh       PreToolUse guard for the reviewer's Bash calls
 .claude/agents/{orchestrator,architect,implementer,reviewer}.md
-.claude/orchestration/spec.md              the contract (written by the architect)
-.claude/orchestration/task-graph.json      mirror and log of the task list (written by the orchestrator)
-.claude/orchestration/handoff-template.md  what every implementer fills in
-.claude/orchestration/handoffs/<id>.md     handoffs, copied here from the worktrees by the orchestrator
-.claude/orchestration/reviews/<id>.json    review results (written by the reviewer)
+orchestration/spec.md              the contract (written by the architect)
+orchestration/task-graph.json      mirror and log of the task list (written by the orchestrator)
+orchestration/handoff-template.md  what every implementer fills in
+orchestration/handoffs/<id>.md     handoffs, copied here from the worktrees by the orchestrator
+orchestration/reviews/<id>.json    review results (written by the reviewer)
 src/                                       the workflow checker (npm run check-workflow), tests in test/
 test/hooks.test.ts                         runs verify.sh and reviewer-bash-guard.sh against temp folders
 ```
@@ -85,12 +85,12 @@ claude --agent orchestrator --teammate-mode tmux
 Headless (no teammates, agents run as subagents):
 
 ```bash
-claude -p "Read .claude/orchestration/README.md and run the workflow for: <goal>" --agent orchestrator --permission-mode acceptEdits
+claude -p "Read orchestration/README.md and run the workflow for: <goal>" --agent orchestrator --permission-mode acceptEdits
 ```
 
 ## Checking the artifacts
 
-`npm run check-workflow` reads `.claude/orchestration/` and prints every place the artifacts break the rules, then exits 1. With no problems it prints `check-workflow: ok` and exits 0. Pass a repo root to check another checkout: `npm run check-workflow -- <path>`. The orchestrator runs it after planning and before its final report (`Bash(npm run check-workflow *)` is allowed for that).
+`npm run check-workflow` reads `orchestration/` and prints every place the artifacts break the rules, then exits 1. With no problems it prints `check-workflow: ok` and exits 0. Pass a repo root to check another checkout: `npm run check-workflow -- <path>`. The orchestrator runs it after planning and before its final report (`Bash(npm run check-workflow *)` is allowed for that).
 
 It checks:
 
@@ -115,6 +115,7 @@ The code is in `src/` (one module per artifact, plus `workflow.ts` for the cross
 
 - Agent teams are experimental, and so is `--teammate-mode`, which doesn't appear in `claude --help`.
 - No nested teams: teammates can't spawn teammates.
+- The artifacts live in `orchestration/` at the repo root, not under `.claude/`. Claude Code treats every file under `.claude/` as sensitive: writes there ask for permission even in `acceptEdits` mode and even with a matching `Write(...)` allow rule, so a headless run can't write them at all.
 - The lead can't be swapped: the main session is the lead for its whole life. One team per session.
 - Headless runs have no teammates, and no task-list tools either. There, `task-graph.json` is the only record.
 - A headless run in a folder you haven't trusted ignores the project's `permissions.allow` rules, so agents can't commit or run tests. Open `claude` in the folder interactively once and accept the trust prompt before the first headless run.

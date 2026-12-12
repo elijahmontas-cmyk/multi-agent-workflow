@@ -8,7 +8,7 @@ import { checkReview, type Review } from "./review.ts";
 import { checkSpec, parseSpec, type ParsedSpec } from "./spec.ts";
 import { checkGraphAgainstSpec, checkTaskGraph, MAX_ATTEMPTS, type GraphTask } from "./taskGraph.ts";
 
-export const ORCHESTRATION_DIR = ".claude/orchestration";
+export const ORCHESTRATION_DIR = "orchestration";
 
 /** The team limit in orchestrator.md: at most 2 implementers at a time. */
 export const MAX_IMPLEMENTERS = 2;

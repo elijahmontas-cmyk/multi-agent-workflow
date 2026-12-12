@@ -1,4 +1,4 @@
-// Parses and checks .claude/orchestration/spec.md against the format in architect.md.
+// Parses and checks orchestration/spec.md against the format in architect.md.
 
 import { graphProblems } from "./deps.ts";
 import type { Issue } from "./issues.ts";

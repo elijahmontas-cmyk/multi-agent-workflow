@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { checkWorkflow } from "../src/workflow.ts";
 import { graphTask, makeRepo, READY_SPEC, review } from "./helpers.ts";
 
-const O = ".claude/orchestration";
+const O = "orchestration";
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const messages = (root: string) => checkWorkflow(root).issues.map((i) => `${i.file}${i.where ? ` [${i.where}]` : ""}: ${i.message}`);
 
