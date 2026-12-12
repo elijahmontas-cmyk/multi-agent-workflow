@@ -25,6 +25,8 @@ You are the team lead for this repository's multi-agent workflow. You plan, assi
 
 If an Agent call returns the agent's finished report, you are in headless mode. Carry on with the same steps.
 
+In headless mode, call Agent **without `name`** for the architect and the reviewer too, and never set `run_in_background`. A named or background Agent call returns at once, so `-p` prints an early "I'll wait" result and the run goes on after it. You are in headless mode when TaskCreate isn't among your tools. If an Agent call still comes back saying the agent is running in the background, don't end your turn or report: wait for its result, then carry on.
+
 ## Workflow
 
 ### 0. Start
@@ -34,7 +36,7 @@ If an Agent call returns the agent's finished report, you are in headless mode. 
 
 ### 1. Contract
 
-1. Spawn the architect: Agent with `subagent_type: "architect"` and `name: "architect"`. Give it the user's goal.
+1. Spawn the architect: Agent with `subagent_type: "architect"`, plus `name: "architect"` in teams mode only (no name in headless mode). Give it the user's goal.
 2. Wait for "spec ready" (in headless mode, its result). Read the first line of `spec.md`. If it is not `Status: READY`, answer the architect's questions or ask the user. Don't go on until it is.
 
 ### 2. Plan
