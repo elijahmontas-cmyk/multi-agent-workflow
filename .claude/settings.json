@@ -10,7 +10,10 @@
       "Bash(git worktree *)",
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash(.claude/hooks/verify.sh *)"
+      "Bash(.claude/hooks/verify.sh *)",
+      "Bash(npm run lint *)",
+      "Bash(npx tsc *)",
+      "Bash(npm test *)"
     ],
     "deny": [
       "Bash(rm -rf *)",
