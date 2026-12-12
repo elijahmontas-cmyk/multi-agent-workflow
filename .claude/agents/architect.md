@@ -42,6 +42,7 @@ What could go wrong, what you assumed, and what is still open.
 - Every acceptance criterion is covered by at least one task. Every task names its tests in owned_files, or names which existing tests prove its criteria.
 - No file appears in two tasks' owned_files unless `depends_on` orders those tasks. Prefer small tasks that touch few files, so more of them can run in parallel.
 - Checks should run through the project's lint, typecheck and test commands (see `.claude/hooks/verify-commands.sh`). If none are configured, say so under Risks, and say how the reviewer can check each criterion by reading the code.
+- Don't report on git state (repository, branches, worktrees). You have no Bash, and Glob doesn't show `.git`, so you can't see it. The lead checks it with `git status`.
 - Don't guess at an unclear goal. Leave `Status: DRAFT` and send the lead your questions.
 - When the lead asks for an amendment, set `Status: DRAFT`, make the change, then set `Status: READY` again.
 

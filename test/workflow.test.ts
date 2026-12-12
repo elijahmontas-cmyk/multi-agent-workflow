@@ -106,3 +106,22 @@ test("the CLI exits 0 on this repo and 1 with problems", () => {
   assert.match(bad.stdout, /task-graph.json: missing/);
   assert.match(bad.stdout, /check-workflow: 1 problem\(s\)/);
 });
+
+test("more than 2 tasks in progress at once is reported", () => {
+  const spec = READY_SPEC.replace(
+    "## Risks",
+    "### T3: Add padding\n- owned_files: [src/pad.ts]\n- depends_on: []\n- covers: [AC-1]\n\n## Risks",
+  );
+  const running = { status: "in_progress", attempts: 1 };
+  const t2 = { task_id: "T2", title: "Add truncate", owned_files: ["src/truncate.ts", "test/truncate.test.ts"] };
+  const t3 = { task_id: "T3", title: "Add padding", owned_files: ["src/pad.ts"] };
+  const root = (third: Record<string, unknown>) =>
+    makeRepo({
+      [`${O}/spec.md`]: spec,
+      [`${O}/task-graph.json`]: { schema: {}, tasks: [graphTask(running), graphTask({ ...t2, ...running }), graphTask({ ...t3, ...third })] },
+    });
+  assert.deepEqual(messages(root(running)), [
+    `${O}/task-graph.json: 3 tasks are in_progress (T1, T2, T3); at most 2 implementers run at a time`,
+  ]);
+  assert.deepEqual(messages(root({})), []);
+});

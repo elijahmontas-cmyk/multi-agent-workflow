@@ -83,3 +83,12 @@ Test goal (from the earlier turn): a zero-dependency CommonJS string library wit
 - **Push `claude/workflow-test-run`.** It's committed here and not pushed, because the project's `Bash(git push *)` deny rule blocks it and you've approved each push yourself. The container is temporary, so a patch with every commit on the branch was also sent to you in chat.
 - **Set real check commands once the repo has code:** `LINT_CMD`, `TYPECHECK_CMD` and `TEST_CMD` in `.claude/hooks/verify-commands.sh`, plus matching `Bash(<cmd> *)` allow rules.
 - **Teams mode isn't tested.** Named teammates, messaging and the TeammateIdle and TaskCompleted hooks need an interactive `claude --agent orchestrator` session. Only headless mode could be tested here.
+
+## Run 5: check-workflow in a real run (Dec 12 2026)
+
+- **Setup:** a cloud session where `claude -p` isn't signed in, subagents can't spawn subagents, `isolation: "worktree"` is refused and the `reviewer` agent type doesn't load. So the main session acted as the orchestrator and followed `orchestrator.md` step by step: the architect and implementers ran as their own agent types, the lead made the worktrees with `git worktree add`, and reviewers were general-purpose agents told to follow `reviewer.md` (no guard hook).
+- **Sample goal:** `pluralize` and `truncate` helpers in `src/text/`, two parallel tasks. Both passed review on attempt 1, and `verify.sh` passed in both worktrees.
+- **Checker:** ran after planning and before the final report, plus after each mirror update. Every run printed `ok`.
+- **Deliberate violations:** 12 broken copies of the run's artifacts (contract first, attempts over 3, blocked too early, overlapping owned_files, completed with a fail review, fail review with no log, started before a dependency, bad review shape, owned_files or dependencies that differ from the spec, a task not in the spec, review without a branch, duplicate task id). The checker flagged every one and exited 1.
+- **Gap fixed:** nothing checked the 2-implementer limit. check-workflow now flags more than 2 tasks `in_progress`.
+- **Noise fixed:** the architect warned "no git repository" because Glob doesn't show `.git`. `architect.md` now tells it to leave git state to the lead.
