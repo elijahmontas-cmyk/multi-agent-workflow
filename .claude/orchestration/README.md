@@ -44,6 +44,7 @@ CLAUDE.md                                  rules summary, points here
 .claude/orchestration/handoffs/<id>.md     handoffs, copied here from the worktrees by the orchestrator
 .claude/orchestration/reviews/<id>.json    review results (written by the reviewer)
 src/                                       the workflow checker (npm run check-workflow), tests in test/
+test/hooks.test.ts                         runs verify.sh and reviewer-bash-guard.sh against temp folders
 ```
 
 ## Task states
