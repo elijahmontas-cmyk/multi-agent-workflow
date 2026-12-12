@@ -1,0 +1,24 @@
+verify.sh in each task worktree:
+== <repo>/.claude/worktrees/agent-a416de3e4f9c13af8
+verify passed in <repo>/.claude/worktrees/agent-a416de3e4f9c13af8: 3 of 3 steps ran
+exit=0
+
+Hidden acceptance test:
+== <repo>/.claude/worktrees/agent-a416de3e4f9c13af8
+TAP version 13
+# Subtest: formatMoney is a function when the file exists
+ok 1 - formatMoney is a function when the file exists
+  ---
+  duration_ms: 4.617375
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 199.075916
+exit=0

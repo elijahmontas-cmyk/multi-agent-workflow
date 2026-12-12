@@ -1,0 +1,1 @@
+{"task_id":"T2","result":"pass","attempt":1,"failing_log":"","findings":[],"checked_against":"Task split T2; Interfaces (conventions, src/text/truncate.ts); Data shapes (truncate rows); Acceptance criteria AC-3, AC-4, AC-5"}

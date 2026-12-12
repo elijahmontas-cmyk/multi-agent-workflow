@@ -1,0 +1,48 @@
+== <home>/Claude Code Agent Team/eval-runs/T2-old/.claude/worktrees/agent-a228adc505cfe29cc
+TAP version 13
+# Subtest: slugify
+ok 1 - slugify
+  ---
+  duration_ms: 2.7995
+  type: 'test'
+  ...
+# Subtest: truncate
+ok 2 - truncate # SKIP src/text/truncate.ts is not in this worktree
+  ---
+  duration_ms: 1.007416
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 175.409584
+exit=0
+== <home>/Claude Code Agent Team/eval-runs/T2-old/.claude/worktrees/agent-a8059ea50f87f7233
+TAP version 13
+# Subtest: slugify
+ok 1 - slugify # SKIP src/text/slugify.ts is not in this worktree
+  ---
+  duration_ms: 2.120875
+  type: 'test'
+  ...
+# Subtest: truncate
+ok 2 - truncate
+  ---
+  duration_ms: 2.459667
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 202.396459
+exit=0

@@ -1,0 +1,24 @@
+== <home>/Claude Code Agent Team/eval-runs/T6-new/.claude/worktrees/agent-af60d533b31e84f1e
+TAP version 13
+# Subtest: percentage of total balance over total limit, one decimal
+ok 1 - percentage of total balance over total limit, one decimal
+  ---
+  duration_ms: 1.091041
+  type: 'test'
+  ...
+# Subtest: rejects bad input with RangeError
+ok 2 - rejects bad input with RangeError
+  ---
+  duration_ms: 0.383959
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 198.218458
+exit=0

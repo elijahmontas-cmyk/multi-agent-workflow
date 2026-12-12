@@ -1,0 +1,52 @@
+diff --git a/src/text/truncate.ts b/src/text/truncate.ts
+new file mode 100644
+index 0000000..d44ac1b
+--- /dev/null
++++ b/src/text/truncate.ts
+@@ -0,0 +1,10 @@
++// Pure helper: shortens a string to at most max characters, ending with an ellipsis.
++export function truncate(s: string, max: number): string {
++  if (!(max >= 1)) {
++    throw new RangeError(`truncate: max must be at least 1, got ${max}`);
++  }
++  if (s.length <= max) {
++    return s;
++  }
++  return s.slice(0, max - 1) + "…";
++}
+diff --git a/test/truncate.test.ts b/test/truncate.test.ts
+new file mode 100644
+index 0000000..606aff6
+--- /dev/null
++++ b/test/truncate.test.ts
+@@ -0,0 +1,30 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { truncate } from "../src/text/truncate.ts";
++
++test("returns s unchanged when it fits", () => {
++  assert.equal(truncate("hello", 10), "hello");
++  assert.equal(truncate("hello", 5), "hello");
++  assert.equal(truncate("a", 1), "a");
++  assert.equal(truncate("", 1), "");
++  assert.equal(truncate("hello", Infinity), "hello");
++});
++
++test("truncates to max - 1 characters plus an ellipsis", () => {
++  const out = truncate("hello world", 5);
++  assert.equal(out, "hell…");
++  assert.equal(out.length, 5);
++});
++
++test("max of 1 returns just the ellipsis", () => {
++  assert.equal(truncate("hello", 1), "…");
++});
++
++test("throws RangeError when max is less than 1", () => {
++  const isRangeError = (err: unknown): boolean =>
++    err instanceof RangeError && err.message.startsWith("truncate: ");
++  assert.throws(() => truncate("hello", 0), isRangeError);
++  assert.throws(() => truncate("hello", -3), isRangeError);
++  assert.throws(() => truncate("", 0), isRangeError);
++  assert.throws(() => truncate("hello", NaN), isRangeError);
++});

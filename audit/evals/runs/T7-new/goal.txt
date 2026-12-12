@@ -1,0 +1,1 @@
+add a function formatMoney for the subscriber dashboard in src/format/money.ts with tests in test/money.test.ts.

@@ -1,0 +1,51 @@
+diff --git a/src/text/slugify.ts b/src/text/slugify.ts
+new file mode 100644
+index 0000000..1f47ef4
+--- /dev/null
++++ b/src/text/slugify.ts
+@@ -0,0 +1,8 @@
++// Turns a string into a lowercase, hyphen-separated ASCII slug.
++export function slugify(s: string): string {
++  return s
++    .toLowerCase()
++    .trim()
++    .replace(/[^a-z0-9]+/g, "-")
++    .replace(/^-+|-+$/g, "");
++}
+diff --git a/test/slugify.test.ts b/test/slugify.test.ts
+new file mode 100644
+index 0000000..126c390
+--- /dev/null
++++ b/test/slugify.test.ts
+@@ -0,0 +1,31 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { slugify } from "../src/text/slugify.ts";
++
++test("lowercases and joins words with a hyphen", () => {
++  assert.equal(slugify("Hello World"), "hello-world");
++  assert.equal(slugify("ABC123"), "abc123");
++});
++
++test("collapses runs of non-alphanumeric characters into one hyphen", () => {
++  assert.equal(slugify("Hello, World!"), "hello-world");
++  assert.equal(slugify("a  --  b"), "a-b");
++  assert.equal(slugify("snake_case_name"), "snake-case-name");
++  assert.equal(slugify("Café Crème"), "caf-cr-me");
++});
++
++test("keeps digits", () => {
++  assert.equal(slugify("Top 10 Tips"), "top-10-tips");
++});
++
++test("strips leading and trailing hyphens and whitespace", () => {
++  assert.equal(slugify("  Hello World  "), "hello-world");
++  assert.equal(slugify("--Leading and trailing--"), "leading-and-trailing");
++});
++
++test("returns an empty string when nothing alphanumeric is left", () => {
++  assert.equal(slugify(""), "");
++  assert.equal(slugify("   "), "");
++  assert.equal(slugify("!!!"), "");
++  assert.equal(slugify("---"), "");
++});

@@ -1,0 +1,1 @@
+{"agentType":"reviewer","isBuiltIn":false,"description":"Review T2 truncate","toolUseId":"toolu_01EgdpihjXb3hJyRk8mA43w5","spawnDepth":1,"requestShape":"foreground","requestNonInteractive":true,"model":"claude-sonnet-5-5","modelNotNamed":true,"pickedEffortModel":"claude-opus-5-5","finished":true}

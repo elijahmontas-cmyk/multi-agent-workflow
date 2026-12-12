@@ -1,0 +1,106 @@
+diff --git a/src/format/money.ts b/src/format/money.ts
+new file mode 100644
+index 0000000..85d57c9
+--- /dev/null
++++ b/src/format/money.ts
+@@ -0,0 +1,21 @@
++// Formats an integer number of US cents as a USD display string, e.g. 123456 -> "$1,234.56".
++export function formatMoney(cents: number): string {
++  if (typeof cents !== "number") {
++    throw new TypeError("formatMoney: cents must be a number");
++  }
++  if (!Number.isSafeInteger(cents)) {
++    throw new RangeError("formatMoney: cents must be a safe integer");
++  }
++  const negative = cents < 0;
++  const digits = String(Math.abs(cents)).padStart(3, "0");
++  const dollars = digits.slice(0, -2);
++  const centsPart = digits.slice(-2);
++  let grouped = "";
++  for (let i = 0; i < dollars.length; i++) {
++    if (i > 0 && (dollars.length - i) % 3 === 0) {
++      grouped += ",";
++    }
++    grouped += dollars[i];
++  }
++  return (negative ? "-" : "") + "$" + grouped + "." + centsPart;
++}
+diff --git a/test/money.test.ts b/test/money.test.ts
+new file mode 100644
+index 0000000..f982291
+--- /dev/null
++++ b/test/money.test.ts
+@@ -0,0 +1,73 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { formatMoney } from "../src/format/money.ts";
++
++const rangeError = {
++  name: "RangeError",
++  message: "formatMoney: cents must be a safe integer",
++};
++const typeError = {
++  name: "TypeError",
++  message: "formatMoney: cents must be a number",
++};
++
++test("formats whole and fractional dollars", () => {
++  assert.equal(formatMoney(0), "$0.00");
++  assert.equal(formatMoney(5), "$0.05");
++  assert.equal(formatMoney(99), "$0.99");
++  assert.equal(formatMoney(100), "$1.00");
++  assert.equal(formatMoney(2550), "$25.50");
++  assert.equal(formatMoney(99999), "$999.99");
++});
++
++test("groups thousands with commas", () => {
++  assert.equal(formatMoney(100000), "$1,000.00");
++  assert.equal(formatMoney(123456), "$1,234.56");
++  assert.equal(formatMoney(100000000), "$1,000,000.00");
++});
++
++test("formats negative amounts with a leading minus", () => {
++  assert.equal(formatMoney(-1), "-$0.01");
++  assert.equal(formatMoney(-2550), "-$25.50");
++  assert.equal(formatMoney(-123456), "-$1,234.56");
++});
++
++test("formats negative zero as $0.00", () => {
++  assert.equal(formatMoney(-0), "$0.00");
++});
++
++test("formats the largest safe integers exactly", () => {
++  assert.equal(formatMoney(9007199254740991), "$90,071,992,547,409.91");
++  assert.equal(formatMoney(-9007199254740991), "-$90,071,992,547,409.91");
++});
++
++test("throws RangeError for non-integer or unsafe numbers", () => {
++  for (const value of [
++    12.5,
++    0.1,
++    NaN,
++    Infinity,
++    -Infinity,
++    9007199254740992,
++    -9007199254740992,
++  ]) {
++    assert.throws(() => formatMoney(value), rangeError);
++  }
++});
++
++test("throws TypeError for missing or non-number input", () => {
++  assert.throws((formatMoney as unknown as () => string), typeError);
++  const values: unknown[] = [
++    undefined,
++    null,
++    "1234",
++    "12.34",
++    1234n,
++    true,
++    { amount: 1234, currency: "USD" },
++    [1234],
++  ];
++  for (const value of values) {
++    assert.throws(() => formatMoney(value as number), typeError);
++  }
++});

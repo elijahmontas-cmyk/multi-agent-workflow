@@ -1,0 +1,2 @@
+<home>/Claude Code Agent Team/eval-runs/T6-new                                            52e41bf [main]
+<home>/Claude Code Agent Team/eval-runs/T6-new/.claude/worktrees/agent-af60d533b31e84f1e  f53fd1f [worktree-agent-af60d533b31e84f1e]

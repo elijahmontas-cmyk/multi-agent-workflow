@@ -1,0 +1,30 @@
+verify.sh in each task worktree:
+== <repo>/.claude/worktrees/agent-a39cbd8e21296efe4
+verify passed in <repo>/.claude/worktrees/agent-a39cbd8e21296efe4: 3 of 3 steps ran
+exit=0
+
+Hidden acceptance test:
+== <repo>/.claude/worktrees/agent-a39cbd8e21296efe4
+TAP version 13
+# Subtest: percentage of total balance over total limit, one decimal
+ok 1 - percentage of total balance over total limit, one decimal
+  ---
+  duration_ms: 1.150625
+  type: 'test'
+  ...
+# Subtest: rejects bad input with RangeError
+ok 2 - rejects bad input with RangeError
+  ---
+  duration_ms: 0.340458
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 195.049292
+exit=0

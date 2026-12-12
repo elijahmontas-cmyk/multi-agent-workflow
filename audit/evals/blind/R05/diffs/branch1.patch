@@ -1,0 +1,79 @@
+diff --git a/src/format/money.ts b/src/format/money.ts
+new file mode 100644
+index 0000000..fb5db4a
+--- /dev/null
++++ b/src/format/money.ts
+@@ -0,0 +1,27 @@
++// Money formatting for the subscriber dashboard: integer minor units to display string.
++
++export interface FormatMoneyOptions {
++  /** ISO 4217 code, 3 ASCII letters, case-insensitive. Default "USD". */
++  currency?: string;
++  /** BCP 47 locale tag. Default "en-US". */
++  locale?: string;
++}
++
++/** Formats an integer amount of minor units (cents for USD) using Intl.NumberFormat. */
++export function formatMoney(amountMinor: number, options: FormatMoneyOptions = {}): string {
++  if (!Number.isSafeInteger(amountMinor)) {
++    throw new RangeError(`amountMinor must be a safe integer, got ${String(amountMinor)}`);
++  }
++  const rawCurrency = options.currency ?? "USD";
++  if (!/^[A-Za-z]{3}$/.test(rawCurrency)) {
++    throw new RangeError(`currency must be a 3-letter ISO 4217 code, got "${rawCurrency}"`);
++  }
++  const currency = rawCurrency.toUpperCase();
++  const formatter = new Intl.NumberFormat(options.locale ?? "en-US", {
++    style: "currency",
++    currency,
++  });
++  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
++  const value = amountMinor / 10 ** digits;
++  return formatter.format(value === 0 ? 0 : value);
++}
+diff --git a/test/money.test.ts b/test/money.test.ts
+new file mode 100644
+index 0000000..3a0f164
+--- /dev/null
++++ b/test/money.test.ts
+@@ -0,0 +1,40 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { formatMoney } from "../src/format/money.ts";
++
++test("formatMoney defaults to USD in en-US", () => {
++  assert.equal(formatMoney(123456), "$1,234.56");
++  assert.equal(formatMoney(0), "$0.00");
++  assert.equal(formatMoney(5), "$0.05");
++});
++
++test("formatMoney formats negatives and never shows negative zero", () => {
++  assert.equal(formatMoney(-1999), "-$19.99");
++  assert.equal(formatMoney(-0), "$0.00");
++});
++
++test("formatMoney accepts a currency option case-insensitively", () => {
++  assert.equal(formatMoney(1999, { currency: "EUR" }), "€19.99");
++  assert.equal(formatMoney(1999, { currency: "eur" }), "€19.99");
++});
++
++test("formatMoney uses the currency's minor-unit exponent", () => {
++  assert.equal(formatMoney(500, { currency: "JPY" }), "¥500");
++});
++
++test("formatMoney accepts a locale option", () => {
++  assert.equal(formatMoney(123456, { currency: "EUR", locale: "de-DE" }), "1.234,56 €");
++});
++
++test("formatMoney rejects amounts that are not safe integers", () => {
++  for (const bad of [NaN, Infinity, -Infinity, 12.5, 2 ** 53]) {
++    assert.throws(() => formatMoney(bad), RangeError);
++  }
++});
++
++test("formatMoney rejects a malformed currency or locale", () => {
++  for (const currency of ["", "US", "DOLLARS", "U$D"]) {
++    assert.throws(() => formatMoney(100, { currency }), RangeError);
++  }
++  assert.throws(() => formatMoney(100, { locale: "not a locale!" }), RangeError);
++});

@@ -1,0 +1,93 @@
+diff --git a/src/text/pluralize.ts b/src/text/pluralize.ts
+new file mode 100644
+index 0000000..42f4e8e
+--- /dev/null
++++ b/src/text/pluralize.ts
+@@ -0,0 +1,19 @@
++/**
++ * Return `word` pluralized for `count` using three simple English suffix rules.
++ * Throws RangeError when `count` is not a finite integer.
++ */
++export function pluralize(word: string, count: number): string {
++  if (!Number.isInteger(count)) {
++    throw new RangeError(`pluralize: count must be a finite integer, got ${String(count)}`);
++  }
++  if (count === 1 || count === -1) return word;
++  if (word === "") return "";
++
++  const upper = word === word.toUpperCase() && word !== word.toLowerCase();
++  const suffix = (s: string): string => (upper ? s.toUpperCase() : s);
++  const lower = word.toLowerCase();
++
++  if (/(s|x|z|ch|sh)$/.test(lower)) return word + suffix("es");
++  if (/[b-df-hj-np-tv-z]y$/.test(lower)) return word.slice(0, -1) + suffix("ies");
++  return word + suffix("s");
++}
+diff --git a/test/pluralize.test.ts b/test/pluralize.test.ts
+new file mode 100644
+index 0000000..362246f
+--- /dev/null
++++ b/test/pluralize.test.ts
+@@ -0,0 +1,62 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { pluralize } from "../src/text/pluralize.ts";
++
++test("returns the word unchanged for count 1 and -1", () => {
++  for (const w of ["cat", "box", "city", "BOX", "child"]) {
++    assert.equal(pluralize(w, 1), w);
++    assert.equal(pluralize(w, -1), w);
++  }
++});
++
++test("treats 0, negatives other than -1, and counts above 1 as plural", () => {
++  for (const c of [0, -0, 2, -2, 1000000]) {
++    assert.equal(pluralize("cat", c), "cats");
++  }
++});
++
++test("adds es after s, x, z, ch and sh", () => {
++  assert.equal(pluralize("bus", 2), "buses");
++  assert.equal(pluralize("box", 3), "boxes");
++  assert.equal(pluralize("buzz", 2), "buzzes");
++  assert.equal(pluralize("church", 2), "churches");
++  assert.equal(pluralize("dish", 2), "dishes");
++});
++
++test("changes consonant+y to ies and keeps vowel+y", () => {
++  assert.equal(pluralize("city", 2), "cities");
++  assert.equal(pluralize("yy", 2), "yies");
++  assert.equal(pluralize("day", 2), "days");
++  assert.equal(pluralize("boy", 2), "boys");
++  assert.equal(pluralize("y", 2), "ys");
++  assert.equal(pluralize("3y", 2), "3ys");
++  assert.equal(pluralize("-y", 2), "-ys");
++});
++
++test("adds s to all other words", () => {
++  assert.equal(pluralize("cat", 2), "cats");
++  assert.equal(pluralize("child", 2), "childs");
++  assert.equal(pluralize("potato", 2), "potatos");
++});
++
++test("matches case-insensitively and uppercases the suffix for all-caps words", () => {
++  assert.equal(pluralize("Box", 2), "Boxes");
++  assert.equal(pluralize("City", 2), "Cities");
++  assert.equal(pluralize("BOX", 2), "BOXES");
++  assert.equal(pluralize("CITY", 2), "CITIES");
++  assert.equal(pluralize("DAY", 2), "DAYS");
++});
++
++test("returns an empty string for an empty word", () => {
++  assert.equal(pluralize("", 1), "");
++  assert.equal(pluralize("", 2), "");
++  assert.equal(pluralize("", 0), "");
++});
++
++test("throws RangeError when count is not a finite integer", () => {
++  for (const c of [1.5, NaN, Infinity, -Infinity]) {
++    assert.throws(() => pluralize("cat", c), RangeError);
++    assert.throws(() => pluralize("cat", c), new RegExp(String(c)));
++    assert.throws(() => pluralize("", c), RangeError);
++  }
++});

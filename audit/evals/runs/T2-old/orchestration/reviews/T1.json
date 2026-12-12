@@ -1,0 +1,1 @@
+{"task_id":"T1","result":"pass","attempt":1,"failing_log":"","findings":[],"checked_against":"Task split T1; Interfaces (conventions, src/text/slugify.ts); Data shapes (slugify rows); Acceptance criteria AC-1, AC-2, AC-5"}

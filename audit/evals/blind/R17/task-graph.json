@@ -1,0 +1,32 @@
+{
+  "schema": {
+    "task_id": "T1",
+    "builtin_task_id": "1",
+    "title": "Short imperative title",
+    "assigned_agent": "implementer",
+    "status": "pending | in_progress | blocked | review | completed",
+    "depends_on": ["T0"],
+    "owned_files": ["src/example.ts", "tests/example.test.ts"],
+    "artifact_path": "orchestration/handoffs/T1.md",
+    "branch": "",
+    "worktree_path": "",
+    "attempts": 0,
+    "last_review": "orchestration/reviews/T1.json"
+  },
+  "tasks": [
+    {
+      "task_id": "T1",
+      "builtin_task_id": "",
+      "title": "Add formatMoney and its node:test tests",
+      "assigned_agent": "implementer",
+      "status": "completed",
+      "depends_on": [],
+      "owned_files": ["src/format/money.ts", "test/money.test.ts"],
+      "artifact_path": "orchestration/handoffs/T1.md",
+      "branch": "worktree-agent-aec8db0e911f45f42",
+      "worktree_path": "<repo>/.claude/worktrees/agent-aec8db0e911f45f42",
+      "attempts": 1,
+      "last_review": "orchestration/reviews/T1.json"
+    }
+  ]
+}

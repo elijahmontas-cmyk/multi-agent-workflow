@@ -1,0 +1,24 @@
+== <home>/Claude Code Agent Team/eval-runs/T4-new/.claude/worktrees/agent-a68f3f5f03187e0da
+TAP version 13
+# Subtest: clamp is exported from src/index.ts and works
+ok 1 - clamp is exported from src/index.ts and works
+  ---
+  duration_ms: 15.428
+  type: 'test'
+  ...
+# Subtest: the index still exports the workflow checker
+ok 2 - the index still exports the workflow checker
+  ---
+  duration_ms: 0.164666
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 192.693834
+exit=0

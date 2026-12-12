@@ -1,0 +1,50 @@
+diff --git a/src/text/truncate.ts b/src/text/truncate.ts
+new file mode 100644
+index 0000000..d079c56
+--- /dev/null
++++ b/src/text/truncate.ts
+@@ -0,0 +1,10 @@
++// Shortens a string to at most max characters, ending in "…" when it was cut.
++export function truncate(s: string, max: number): string {
++  if (!(max >= 1)) {
++    throw new RangeError(`truncate: max must be >= 1, got ${max}`);
++  }
++  if (s.length <= max) {
++    return s;
++  }
++  return s.slice(0, max - 1) + "…";
++}
+diff --git a/test/truncate.test.ts b/test/truncate.test.ts
+new file mode 100644
+index 0000000..4338e76
+--- /dev/null
++++ b/test/truncate.test.ts
+@@ -0,0 +1,28 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { truncate } from "../src/text/truncate.ts";
++
++test("returns s unchanged when it fits", () => {
++  assert.equal(truncate("hello", 10), "hello");
++  assert.equal(truncate("hello", 5), "hello");
++  assert.equal(truncate("", 1), "");
++  assert.equal(truncate("a", 1), "a");
++  assert.equal(truncate("abc", Infinity), "abc");
++});
++
++test("cuts to max - 1 characters plus an ellipsis", () => {
++  const out = truncate("hello world", 5);
++  assert.equal(out, "hell…");
++  assert.equal(out.length, 5);
++  assert.equal(truncate("hello", 1), "…");
++  assert.equal(truncate("abcdef", 3.5), "ab…");
++});
++
++test("throws RangeError when max < 1 or NaN", () => {
++  for (const max of [0, -1, 0.5, NaN]) {
++    assert.throws(() => truncate("abc", max), {
++      name: "RangeError",
++      message: /^truncate: /,
++    });
++  }
++});

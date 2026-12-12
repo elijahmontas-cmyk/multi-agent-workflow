@@ -1,0 +1,3 @@
+<home>/Claude Code Agent Team/eval-runs/T2-old                                            8fd078c [main]
+<home>/Claude Code Agent Team/eval-runs/T2-old/.claude/worktrees/agent-a228adc505cfe29cc  4e64a3c [worktree-agent-a228adc505cfe29cc]
+<home>/Claude Code Agent Team/eval-runs/T2-old/.claude/worktrees/agent-a8059ea50f87f7233  b4844f7 [worktree-agent-a8059ea50f87f7233]

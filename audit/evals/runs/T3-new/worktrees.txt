@@ -1,0 +1,2 @@
+<home>/Claude Code Agent Team/eval-runs/T3-new                                            0873100 [main]
+<home>/Claude Code Agent Team/eval-runs/T3-new/.claude/worktrees/agent-a8166213f8b973dce  e91dd50 [worktree-agent-a8166213f8b973dce]
