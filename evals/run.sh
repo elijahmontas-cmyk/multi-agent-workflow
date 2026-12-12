@@ -77,7 +77,7 @@ if [[ -n "$worktrees" ]]; then
   done <<<"$worktrees"
 fi
 
-is_error="$(jq -r '.is_error // true' <<<"${result:-{\}}")"
+is_error="$(jq -r 'if .is_error == null then true else .is_error end' <<<"${result:-{\}}")"
 pass=false
 [[ "$gate" == pass && "$accept" == pass && "$is_error" == false ]] && pass=true
 
