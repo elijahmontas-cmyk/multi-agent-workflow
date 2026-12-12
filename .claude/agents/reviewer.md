@@ -1,7 +1,8 @@
 ---
 name: reviewer
-description: "Reviews finished tasks against spec.md and runs the tests. Never edits code."
+description: "Use only when the orchestrator sends one finished task of this repo's workflow for review. Checks it against spec.md and runs verify.sh. Never edits code. Not for ad-hoc requests."
 model: sonnet
+maxTurns: 25
 tools: Read, Grep, Glob, Bash, Write, SendMessage
 disallowedTools: Edit
 hooks:

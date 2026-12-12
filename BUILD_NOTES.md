@@ -17,7 +17,7 @@ Test goal (from the earlier turn): a zero-dependency CommonJS string library wit
 
 1. **The build is the test run.** The brief's BUILD section was left as the template placeholder. The work in progress was "run the workflow on a test goal", so that is the build.
 2. **The test runs in a throwaway clone outside this folder**, at `/tmp/claude-0/s/517731825533/scratchpad/wf-test`, the session's scratch space. That keeps test code and test branches out of this repo. It was set up before this brief arrived. Nothing else outside this folder is touched.
-3. **The clone uses `TEST_CMD="node --test"`.** This repo has no code, so it has no real test command. Node 22 is installed and `node --test` needs no dependencies. The clone also has the matching allow rule. This repo's own `verify-commands.sh` stays empty, because it still has no code.
+3. **The clone uses `TEST_CMD="node --test"`.** This repo has no code, so it has no real test command. Node 22 is installed and `node --test` needs no dependencies. The clone also has the matching allow rule. This repo's own `verify-commands.sh` stayed empty at the time, because it had no code yet (PR 2 later set the commands).
 4. **Run flags:** `claude -p … --agent orchestrator --permission-mode auto --disallowedTools AskUserQuestion`, as you asked in the earlier turn. Teams mode (named teammates in panes) needs an interactive terminal, so it can't be tested from here. Headless mode is the path I can test, and the workflow is meant to support it.
 5. **The clone is marked as trusted** in `/root/.claude.json`. You approved this in the earlier turn. Without it, headless runs ignore the project's allow rules.
 6. **Fixes go on branch `claude/workflow-test-run` and aren't pushed.** The brief forbids pushing to main, and the project's own `Bash(git push *)` deny rule blocks pushes. Lifting that rule has needed your OK each time.
@@ -80,8 +80,6 @@ Test goal (from the earlier turn): a zero-dependency CommonJS string library wit
 
 ## TODO: needs you
 
-- **Push `claude/workflow-test-run`.** It's committed here and not pushed, because the project's `Bash(git push *)` deny rule blocks it and you've approved each push yourself. The container is temporary, so a patch with every commit on the branch was also sent to you in chat.
-- **Set real check commands once the repo has code:** `LINT_CMD`, `TYPECHECK_CMD` and `TEST_CMD` in `.claude/hooks/verify-commands.sh`, plus matching `Bash(<cmd> *)` allow rules.
 - **Teams mode isn't tested.** Named teammates, messaging and the TeammateIdle and TaskCompleted hooks need an interactive `claude --agent orchestrator` session. Only headless mode could be tested here.
 
 ## Run 5: check-workflow in a real run (Dec 12 2026)
