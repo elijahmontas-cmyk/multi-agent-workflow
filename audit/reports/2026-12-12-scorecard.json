@@ -1,0 +1,933 @@
+{
+ "date": "2026-12-12",
+ "standard": "audit/STANDARD.md version 1",
+ "judged": {
+  "ref": "origin/main",
+  "commit": "7b52ab6"
+ },
+ "baseline": {
+  "source": "audit/02-findings.md section 2",
+  "commit": "8fd078c"
+ },
+ "method": "Five read-only Explore reviewers (sections 1-5, 6-7, 8, 9-10, 11) with one shared brief; one fresh Explore disprover on every FAIL. Evidence: audit/reports/work/2026-12-12/evidence.md.",
+ "totals": {
+  "PASS": 39,
+  "FAIL": 26,
+  "UNKNOWN": 3,
+  "N/A": 1
+ },
+ "disprover_totals": {
+  "narrowed": 7,
+  "upheld": 19
+ },
+ "checks": [
+  {
+   "id": "1.1",
+   "verdict": "PASS",
+   "evidence": "orchestration/README.md:3 and orchestration/QUALITY_BAR.md:5-7 say what the team builds (code for a credit-building company: subscriber website, then a content and marketing system) and who uses it (subscribers, the owner).",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "1.2",
+   "verdict": "PASS",
+   "evidence": "orchestration/QUALITY_BAR.md:9-51 gives done criteria and a Slop line per output: spec QB-S1-5, code QB-C1-8, handoffs and reports QB-R1-4, reviews QB-V1-5.",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "1.3",
+   "verdict": "PASS",
+   "evidence": "Code: verify.sh and CI .github/workflows/checks.yml:27-31. Spec, task graph, reviews: check-workflow (README.md:103-110). Reports: yes/no rubric QB-R1-4. Evidence file: lint, tsc, test exit 0, 75 tests pass.",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "1.4",
+   "verdict": "PASS",
+   "evidence": "orchestration/examples/: good-spec.md, bad-spec-lines.md (real run lines tied to QB ids), good-review.json, bad-stop-report.md (QUALITY_BAR.md:53-58). No bad-review or good-report example.",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "2.1",
+   "verdict": "FAIL",
+   "evidence": "The orchestrator level, and the architect on single-task goals, have no stated reason (02-findings.md:282,284).",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "Reasons for the implementer (parallel worktrees, keeping noisy work out of the lead's context) and the reviewer (independent review) are stated in audit/02-findings.md:283-285, and orchestration/README.md:12 states parallel work."
+   },
+   "reviewer_evidence": "README.md:5,23-28 give roles only. grep -rniE 'one agent|single agent|why .*(separate|architect)|independent review|fresh context' over CLAUDE.md .claude orchestration evals/README.md BUILD_NOTES.md: no stated reason per level."
+  },
+  {
+   "id": "2.2",
+   "verdict": "PASS",
+   "evidence": "Orchestrator plans, checks overlap (orchestrator.md:46), runs check-workflow (:49), copies handoffs (:63), filters findings (:76), enforces retries (:77-79). Real briefs add task details (evals/runs/20261212T231725Z-clamp/stream.jsonl).",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "2.3",
+   "verdict": "PASS",
+   "evidence": "One architect writes the whole spec (architect.md:9). Overlapping owned_files are serialized (orchestrator.md:15,46; CLAUDE.md:6); check-workflow flags overlap (README.md:106).",
+   "doc": "https://code.claude.com/docs/en/agent-teams.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "2.4",
+   "verdict": "PASS",
+   "evidence": "write-scope.sh:42-70 gives each artifact one writer (evidence file shows blocks). Implementers use separate worktrees (implementer.md:6). --final checks the diff against owned_files (README.md:101).",
+   "doc": "https://code.claude.com/docs/en/sub-agents.md",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "2.5",
+   "verdict": "FAIL",
+   "evidence": "The fixed sequence (contract, plan, dispatch, review, retry up to 3, finish) is prose the orchestrator follows turn by turn (orchestrator.md:30-87). No workflow script or skill runs it; only checks are code.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "The fixed sequence is prose in orchestrator.md:30-87; only checks are code, and evals/run.sh:59 just starts the prose orchestrator."
+   }
+  },
+  {
+   "id": "2.6",
+   "verdict": "FAIL",
+   "evidence": "No one-agent comparison: grep 'one agent|single agent|baseline' in team files found none. audit/04-proof.md:60-86 compares old and new 4-agent setups only. Cost data (README.md:95) has no simpler baseline.",
+   "doc": "https://code.claude.com/docs/en/agent-teams.md",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "No one-agent baseline anywhere; 02-findings.md:212 proposed one and it never ran; 04-proof.md:60-75 compares only old and new 4-agent setups."
+   }
+  },
+  {
+   "id": "2.7",
+   "verdict": "PASS",
+   "evidence": "Headless fallback explicit: orchestrator.md:19,24-28; README.md:32,128-141; task-graph.json stands in for Task tools. Evals run headless (evals/run.sh:59-62). Docs: teams experimental, -p spawns no teammates.",
+   "doc": "https://code.claude.com/docs/en/agent-teams.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "3.1",
+   "verdict": "PASS",
+   "evidence": "Fields used (name, description, model, maxTurns, tools, isolation, disallowedTools, hooks) are all in the supported-fields table; skills use disable-model-invocation and argument-hint.",
+   "doc": "https://code.claude.com/docs/en/sub-agents.md ; https://code.claude.com/docs/en/skills.md",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "3.2",
+   "verdict": "PASS",
+   "evidence": "Each description is 1-2 sentences with a 'Use only when the orchestrator...' trigger and a distinct step (architect.md:3, implementer.md:3, reviewer.md:3, orchestrator.md:3).",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "3.3",
+   "verdict": "PASS",
+   "evidence": "Spec only (architect.md:9), one task (implementer.md:10,16), one review (reviewer.md:16), route only (orchestrator.md:8,12).",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "3.4",
+   "verdict": "PASS",
+   "evidence": "Only orchestrator has Agent (orchestrator.md:5). Reviewer: Edit disallowed, Write limited to reviews/<id>.json by write-scope.sh:47-50, Bash guarded (reviewer.md:7-13). Architect has no Bash. Caveat: reviewer still holds Write; the hook, not the tool list, stops edits.",
+   "doc": "https://code.claude.com/docs/en/hooks.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "3.5",
+   "verdict": "PASS",
+   "evidence": "Opus for orchestrator and architect, sonnet for implementer and reviewer (implementer.md:4, reviewer.md:4). No effort set (grep effort .claude/agents: 0). Doubt: mechanical routing still on opus.",
+   "doc": "https://code.claude.com/docs/en/sub-agents.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "3.6",
+   "verdict": "PASS",
+   "evidence": "Bodies hold goal, rules, steps, done and return formats (implementer.md:32-48, reviewer.md:31-58, architect.md:11-54); gotchas only (implementer.md:12,19).",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "3.7",
+   "verdict": "PASS",
+   "evidence": "grep -rnE 'IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS|think hard|be thorough|keep going|double-check|ultrathink' over agents, CLAUDE.md, skills, orchestration/*.md: 0 hits.",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "3.8",
+   "verdict": "PASS",
+   "evidence": "maxTurns: architect 30, implementer 40, reviewer 25 (snapshot). Headless orchestrator runs with --max-turns 80 --max-budget-usd 5 (evals/run.sh:61, README.md:92).",
+   "doc": "https://code.claude.com/docs/en/agent-teams.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "4.1",
+   "verdict": "PASS",
+   "evidence": "orchestrator.md:58,66 list brief contents; reviewer.md:39-43, implementer.md:38-48 set done, format and where to write. Real briefs carry objective, done, scope, paths, format, output path.",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "4.2",
+   "verdict": "PASS",
+   "evidence": "Retries carry failing_log, previous handoff and branch (orchestrator.md:58,78); spec path given absolute (implementer.md:12); real brief carried decided risks with reasons.",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "4.3",
+   "verdict": "PASS",
+   "evidence": "spec.md, handoffs/<id>.md, reviews/<id>.json passed by path (orchestrator.md:58,63,73); CLAUDE.md:8.",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "4.4",
+   "verdict": "PASS",
+   "evidence": "Implementer returns done|blocked|needs-scope-change plus verify line (implementer.md:41-47); reviewer has not_checked (reviewer.md:52); real clamp-run returns state status, evidence, what was not checked. No explicit 'partial' value; harness marks maxTurns hits.",
+   "doc": "https://code.claude.com/docs/en/sub-agents.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "4.5",
+   "verdict": "PASS",
+   "evidence": "Orchestrator reads spec line 1 (orchestrator.md:40), goes by the file not the message (:73), drops out-of-task findings (:76), runs check-workflow (:49) and --final (:83).",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "4.6",
+   "verdict": "FAIL",
+   "evidence": "No rule scales delegation to task size: orchestrator.md:16 caps count only; every goal goes through architect, implementer, reviewer. grep -rniE 'too small|small (task|goal)|skip the architect|fan.?out' found only architect.md:44 'Prefer small tasks'.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "orchestrator.md:16 caps count only; every goal goes through the architect (orchestrator.md:37-41)."
+   }
+  },
+  {
+   "id": "4.7",
+   "verdict": "PASS",
+   "evidence": "evals/runs/20261212T231725Z-clamp/stream.jsonl has 3 Agent briefs, each with objective, scope, absolute paths, decisions, output path, format and the 500-token line; returns meet 4.4. One run sampled; the 2 earlier local runs produced no spec.",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "5.1",
+   "verdict": "PASS",
+   "evidence": "CLAUDE.md is 11 lines and holds decisions and rules plus a pointer to the README.",
+   "doc": "https://code.claude.com/docs/en/memory.md",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "5.2",
+   "verdict": "FAIL",
+   "evidence": "Repeated: 500-token rule in CLAUDE.md:8, orchestrator.md:17, architect.md:54, implementer.md:34, reviewer.md:62; contract-first in CLAUDE.md:5 and orchestrator.md:14; Grep/Glob gotcha in orchestrator.md:13, implementer.md:19, reviewer.md:18, README.md:135. Possible conflict orchestrator.md:26 vs :28 on detecting headless mode.",
+   "doc": "https://code.claude.com/docs/en/memory.md",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "The repeats are real, and so is the conflict: orchestrator.md:26 treats a finished Agent report as a sign of headless mode, but implementers return reports in teams mode too (:57), while :28 tests for TaskCreate."
+   }
+  },
+  {
+   "id": "5.3",
+   "verdict": "PASS",
+   "evidence": "test -e loop over every backticked or linked path in CLAUDE.md, agents, skills, orchestration/*.md: all resolve or are runtime artifacts. Flags --final, --base, --if-reviewer exist (src/cli.ts:16-17, reviewer-bash-guard.sh:37). Doubts: slop-report:17 needs gh (not installed here); slop-report:43 names criteria.md, which no task has yet.",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "5.4",
+   "verdict": "PASS",
+   "evidence": "Procedures in skills (audit-team, slop-report) and agent bodies. No .claude/rules; no path-specific rules in CLAUDE.md.",
+   "doc": "https://code.claude.com/docs/en/memory.md",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "5.5",
+   "verdict": "PASS",
+   "evidence": "CLAUDE.md at root, .claude/settings.json, .claude/agents/*.md, .claude/skills/<name>/SKILL.md, .github/CODEOWNERS; hooks via ${CLAUDE_PROJECT_DIR}.",
+   "doc": "https://code.claude.com/docs/en/skills.md",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "5.6",
+   "verdict": "PASS",
+   "evidence": "All 4 agents used in the clamp run. No .mcp.json, no enabledPlugins or mcpServers in settings.json. Both skills referenced (CLAUDE.md:11).",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "6.1",
+   "verdict": "FAIL",
+   "evidence": "Implementer and reviewer run checks and report output (implementer.md:27,30,46; reviewer.md:25,51; clamp run handoffs/T1.md and reviews/T1.json quote 'verify passed ...: 3 of 3 steps ran'). The architect, which produces spec.md, has no Bash (architect.md:6), only re-reads the spec (architect.md:50), and its report carries no command output (architect.md:54).",
+   "doc": "https://code.claude.com/docs/en/sub-agents.md",
+   "baseline_verdict": "PASS",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "architect.md:6 has no Bash and its return (:54) has no command output; the spec check is run by the lead (orchestrator.md:49), not the producer."
+   }
+  },
+  {
+   "id": "6.2",
+   "verdict": "PASS",
+   "evidence": "Reviewer is a separate agent reviewing against spec ACs and QB-C1..C8 (reviewer.md:22-29); fresh context per agent (agent-teams doc). Caveat: in teams mode one reviewer teammate is reused (orchestrator.md:67); headless spawns one per review (:68).",
+   "doc": "https://code.claude.com/docs/en/agent-teams.md",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "6.3",
+   "verdict": "PASS",
+   "evidence": "Edit disallowed (reviewer.md:6-7); write-scope.sh:47-51 limits Write to reviews/<id>.json and blocks src/clamp.ts with exit 2 (evidence file); bash guard allowlist registered in frontmatter and settings.json, blocks rm with exit 2. What to check and skip: reviewer.md:29.",
+   "doc": "https://code.claude.com/docs/en/agent-teams.md ; https://code.claude.com/docs/en/hooks.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "6.4",
+   "verdict": "PASS",
+   "evidence": "Reviewer must run verify.sh <worktree>, git diff, git log and read each test (reviewer.md:24-27); pass needs real verify_output (src/review.ts:91-96); --final re-runs verify.sh (src/final.ts:101-108,133-138).",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "6.5",
+   "verdict": "PASS",
+   "evidence": "Criteria: spec ACs plus QB-C and QB-V items (QUALITY_BAR.md:20-51); examples in reviewer.md:54-58 and orchestration/examples/; 'cannot verify:' allowed (reviewer.md:29, orchestrator.md:75, src/review.ts:39).",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "6.6",
+   "verdict": "PASS",
+   "evidence": "src/review.ts:39,114-115 rejects findings that cite no AC, QB, owned_files, verify or 'cannot verify:'; orchestrator.md:76 filters before retry. Defect: that filter omits QB ids, so a valid QB-C3 finding would be dropped before a retry.",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "6.7",
+   "verdict": "FAIL",
+   "evidence": "Exists: acceptance tests removed from the team's copy (evals/run.sh:54); write-scope blocks implementer from CLAUDE.md, .claude/, orchestration/ (write-scope.sh:65-68); --final flags removed assert/expect lines (src/final.ts:43-44,120-130). Gaps: adding .skip/.only/.todo removes no assert line; changing package.json test script or lint/tsconfig is flagged only when outside owned_files; Bash edits (sed) bypass write-scope, which matches only Write|Edit|MultiEdit|NotebookEdit.",
+   "doc": "https://code.claude.com/docs/en/permission-modes.md",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "src/final.ts:43-44,126 flags only removed assert/expect lines, so an added .skip passes; acceptEdits auto-approves sed (permission-modes docs) and run.sh:60 uses acceptEdits, so Bash edits bypass write-scope (settings.json:42)."
+   }
+  },
+  {
+   "id": "6.8",
+   "verdict": "PASS",
+   "evidence": "QB-R1/R2/R4 require quoted command lines and matching test claims (QUALITY_BAR.md:37-40); QB-C5 bans nonexistent packages (:27); orchestrator backs each 'passed' with the printed line (orchestrator.md:87); --final re-runs verify.sh against the reviewed commit. Weak point: facts in spec.md are checked only by reading.",
+   "doc": "",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "7.1",
+   "verdict": "FAIL",
+   "evidence": "Most hard rules enforced (deny rules, write-scope, reviewer guard, check-workflow behind Stop gate). But CLAUDE.md:10 'agent configuration changes require rerunning the eval set before merge' is prose only: checks.yml:27-31 has no eval step; PR template only asks for evidence (pull_request_template.md:8).",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "CLAUDE.md:10 is prose only; checks.yml:27-31 has no eval step; CODEOWNERS asks for owner review, not an eval run."
+   }
+  },
+  {
+   "id": "7.2",
+   "verdict": "PASS",
+   "evidence": "Stop and SubagentStop run stop-gate.sh (settings.json:71-92): orchestrator → check-workflow --final, implementer → verify.sh, exit 2 on failure (stop-gate.sh:27-48). TaskCompleted and TeammateIdle run verify.sh. Evidence file shows SubagentStop block, exit 2. Caveats: exits 0 without jq (stop-gate.sh:19); blocks once (stop_hook_active, :21).",
+   "doc": "https://code.claude.com/docs/en/hooks.md",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "7.3",
+   "verdict": "PASS",
+   "evidence": "Every hook in settings.json:31-92 and reviewer.md:9-13 is type command; no prompt or agent hooks.",
+   "doc": "https://code.claude.com/docs/en/hooks.md",
+   "baseline_verdict": "PASS"
+  },
+  {
+   "id": "7.4",
+   "verdict": "FAIL",
+   "evidence": "Secrets: only Read deny rules (settings.json:25-27), which the docs say miss grep -r and scripts. Agent config: write-scope covers workflow agents; .claude is a protected path. Generated files: no rule; grep 'node_modules|package-lock|dist/' over settings.json and write-scope.sh: no match.",
+   "doc": "https://code.claude.com/docs/en/permissions.md ; https://code.claude.com/docs/en/permission-modes.md",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "Only Read denies for secrets (settings.json:25-27), which the docs say miss grep -r; no rule protects generated files such as package-lock.json; --final only flags them after the fact."
+   }
+  },
+  {
+   "id": "7.5",
+   "verdict": "FAIL",
+   "evidence": "Set is small (4 hook scripts, 8 deny rules, 1 CI job) and each hook script states its reason in its header. The deny rules for rm -rf, git reset --hard, curl and wget have no recorded reason: grep -rn 'curl|wget|reset --hard' --include=*.md outside audit/ found nothing. git push has one (README.md:71).",
+   "doc": "",
+   "baseline_verdict": "PASS",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "No stated reason for the rm -rf, reset --hard, curl, wget denies outside audit/ (01-map.md:63 only lists them)."
+   }
+  },
+  {
+   "id": "7.6",
+   "verdict": "FAIL",
+   "evidence": "All registered scripts exist and are executable (evidence file ls -l). Blocking runs in evidence file and test/hooks.test.ts:146-295. Never triggered: stop-gate's orchestrator Stop branch (evidence file note; no test for it); TaskCompleted and TeammateIdle never fired live (transcript grep: only quoted doc text).",
+   "doc": "https://code.claude.com/docs/en/hooks.md",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "No Stop, SubagentStop, TaskCompleted or TeammateIdle event or stop-gate message in any of the 20 run streams; test/hooks.test.ts:284-295 covers only implementer, reviewer and Explore branches; BUILD_NOTES.md:83 says teams mode was never tested."
+   }
+  },
+  {
+   "id": "8.1",
+   "verdict": "UNKNOWN",
+   "evidence": "Rulesets and branch protection not read (gh not installed). checks.yml:2 comment asks for a required check; a comment enforces nothing. d39c5ab and 0abacf6 went straight to main before PR 1. All merges are by the owner account, which also authors agent PRs. Settle with gh api .../rulesets and .../branches/main/protection.",
+   "doc": "https://code.claude.com/docs/en/github-actions",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "8.2",
+   "verdict": "PASS",
+   "evidence": "checks.yml:5-8 runs on every pull_request and on push to main; lines 27-31 run npm ci, lint, tsc --noEmit, npm test, check-workflow, matching verify-commands.sh:9-11. --final is covered by stop-gate.sh:28.",
+   "doc": "https://code.claude.com/docs/en/github-actions",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "8.3",
+   "verdict": "UNKNOWN",
+   "evidence": "Rules say never merge (orchestrator.md:53,87; implementer.md:18; both skills); settings.json:21 denies git push. Nothing denies gh pr merge. Transcript grep 'gh pr merge|merge_pull_request|git merge ': 0 hits. Merges all by the owner account, the same identity as agent PRs. Settle with PR merged_by records.",
+   "doc": "https://code.claude.com/docs/en/permissions",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "8.4",
+   "verdict": "N/A",
+   "evidence": "No workflow runs Claude: grep -rni 'anthropic|claude' .github/ matches only comments; only workflow is checks.yml (contents: read, concurrency, timeout-minutes 10).",
+   "doc": "https://code.claude.com/docs/en/github-actions",
+   "baseline_verdict": "N/A"
+  },
+  {
+   "id": "8.5",
+   "verdict": "FAIL",
+   "evidence": "CI uses pull_request, not pull_request_target, with contents: read (checks.yml:5-11). Gap: .claude/skills/slop-report/SKILL.md:17 reads a PR's body, comments and diff with gh pr view/diff, then commits, pushes and opens a PR (:62-65); no step treats that text as data. grep -ni 'untrusted|prompt injection' over CLAUDE.md, agents, README: nothing.",
+   "doc": "https://code.claude.com/docs/en/permissions",
+   "baseline_verdict": "PASS",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "slop-report/SKILL.md:17 reads PR text in a session that commits (:63), with no rule to treat it as data; commit write access alone meets the check's condition."
+   }
+  },
+  {
+   "id": "8.6",
+   "verdict": "UNKNOWN",
+   "evidence": ".github/CODEOWNERS:3-7 covers /.claude/, /.github/, /CLAUDE.md, /orchestration/, /src/ but not evals/ or audit/STANDARD.md. CODEOWNERS:2 says it takes effect only when the ruleset requires code-owner review; ruleset not read. Sole code owner is the account agent PRs come from.",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "8.7",
+   "verdict": "FAIL",
+   "evidence": "Template asks What, Why, Evidence, Not tested (pull_request_template.md:1-11). git diff --shortstat per merge: #16 changed 688 files (+29052) 'plus two agent fixes'; #12 15 files (+606) with three purposes; #5 21 files (+1150).",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "#16 changed 688 files (182 outside run artifacts, mixed with 2 agent fixes); #12 15 files, 606 lines. PR bodies need gh."
+   }
+  },
+  {
+   "id": "8.8",
+   "verdict": "FAIL",
+   "evidence": "Agents can run 'npm test *' (settings.json:16) with package.json editable when it is in owned_files, and there is no sandbox, so a run that reads private data and untrusted text still has a way to send data out (curl deny misses sh -c and /usr/bin/curl per the permissions docs).",
+   "doc": "https://code.claude.com/docs/en/permissions",
+   "baseline_verdict": "PASS",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "git push is denied for every session including slop-report (settings.json:21), and the skill falls back to format-patch (SKILL.md:72); gh is not installed."
+   },
+   "reviewer_evidence": "/slop-report in the main session holds private data (reads run transcripts, SKILL.md:23), untrusted content (PR text, :17) and a way out (git push and PR, :65). Other agents have Bash and 'npm test *' allowed (settings.json:16); curl/wget denied (settings.json:23-24) but docs say that misses /usr/bin/curl and sh -c; no sandbox block in settings.json."
+  },
+  {
+   "id": "9.1",
+   "verdict": "FAIL",
+   "evidence": "Turns and spend capped for headless runs only (--max-turns 80 --max-budget-usd 5, README.md:92, evals/run.sh:61); per-agent maxTurns on architect, implementer, reviewer. No time cap (grep 'timeout|duration|minutes|wall' in run.sh, READMEs, agents, hooks: only hook timeout and CI timeout-minutes). orchestrator.md:1-6 has no maxTurns. Docs: those flags are print mode only.",
+   "doc": "https://code.claude.com/docs/en/cli-reference",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "No wall-clock cap; turn and spend caps exist only as -p flags (run.sh:61, README.md:92); orchestrator has no maxTurns."
+   }
+  },
+  {
+   "id": "9.2",
+   "verdict": "PASS",
+   "evidence": "implementer.md:24,27,29 'result: blocked'; reviewer.md:35 'blocked', :29 'cannot verify:'; orchestrator.md:65,69,75,79 ask the user; stop-gate pushes back once (README.md:122).",
+   "doc": "",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "9.3",
+   "verdict": "PASS",
+   "evidence": "3 attempts then blocked (orchestrator.md:78-79, CLAUDE.md:7), enforced by src/taskGraph.ts:10 MAX_ATTEMPTS=3 and :102-109; implementer verify at most 3 runs (implementer.md:27); stop-gate once.",
+   "doc": "https://code.claude.com/docs/en/sub-agents",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "9.4",
+   "verdict": "FAIL",
+   "evidence": "Cost is not tracked per agent per run, and the test of whether each agent earns its cost (02-findings.md:212) never ran.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "Per-agent cost was estimated once in 02-findings.md:206 ($0.38 orchestrator, $0.27 architect, $0.08 implementer, $0.06 reviewer, one run, inferred)."
+   },
+   "reviewer_evidence": "Cost recorded per run and per model only (evals/run.sh:88-90). Clamp run modelUsage: opus $0.97 (orchestrator and architect together), sonnet $0.16. 04-proof.md:60-75 has totals only. The 'does each agent earn its cost' test proposed in 02-findings.md was never run."
+  },
+  {
+   "id": "9.5",
+   "verdict": "PASS",
+   "evidence": "A turn-limited result counts as a failed attempt (orchestrator.md:65); completed needs a pass review (README.md:110); --final checks commit, scope, verify; run.sh:80-82 counts missing is_error as error. Weak spot: --final prints ok for an empty run (evals/runs/20261212T231030Z-clamp/gate.txt), though run.sh still grades it fail (run.sh:69-78).",
+   "doc": "https://code.claude.com/docs/en/sub-agents",
+   "baseline_verdict": "FAIL"
+  },
+  {
+   "id": "10.1",
+   "verdict": "FAIL",
+   "evidence": "evals/tasks/ holds 3 seed tasks (clamp, pluralize, slugify-truncate), README.md:23 'small on purpose'. audit/evals/tasks.md has 7 (T1-T7) with QB-tied criteria but is a one-off (tasks.md:3) that run.sh does not run. Both below 10.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "evals/tasks/ has 3 tasks; audit/evals/tasks.md:3 is a one-off set of 7; both under 10."
+   }
+  },
+  {
+   "id": "10.2",
+   "verdict": "FAIL",
+   "evidence": "evals/results.jsonl has 0 lines, and the CLAUDE.md and skill changes (08192e3, 786c3bd) were never measured.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "The agent change in 5ae64b3 did get before and after runs, kept in audit/evals/runs/*-new and *-fix with results in 04-proof.md:34-70."
+   },
+   "reviewer_evidence": "Rule exists (CLAUDE.md:10, evals/README.md:13-17). evals/results.jsonl on main has 0 lines (only commit be18148). Commits 08192e3 and 786c3bd changed CLAUDE.md and skills with no results saved. The one real run (evals/runs/20261212T231725Z-clamp) is gitignored and not committed."
+  },
+  {
+   "id": "10.3",
+   "verdict": "FAIL",
+   "evidence": "Eval grader compared with the person on 13 criteria, 12 agreed (04-proof.md:94-101; audit/evals/calibration.md). Gaps: the person's answers are not stored; the team's reviewer (reviewer.md) has never been compared with a person; grader.md:12 changed after calibration and was not re-checked.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "Person's answers not stored (calibration.md has questions only); the team reviewer never compared with a person; grader.md changed after calibration (04-proof.md:99)."
+   }
+  },
+  {
+   "id": "10.4",
+   "verdict": "FAIL",
+   "evidence": "/slop-report (SKILL.md:37-58) defines eval case plus fix, strongest layer first. In practice the T2 handoff escape is 'not fixed' with no case (04-proof.md:118-121); the T2/T7 report and T5 spec fixes were instruction-only (5ae64b3) though 04-proof.md:108 says no check reads the report; none of T4-T7 were added to evals/tasks/.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "04-proof.md:118 T2 escape 'not fixed'; 5ae64b3 fixes instruction-only; evals/tasks/ still 3 seed tasks."
+   }
+  },
+  {
+   "id": "10.5",
+   "verdict": "FAIL",
+   "evidence": "No schedule: /audit-team is owner-started; checks.yml has no cron. grep 'schedule|weekly|monthly|cron' in skills, READMEs, CI: nothing. No rule for deleting stale rules.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "No cron in checks.yml:5-8; audit-team owner-started (SKILL.md:4); no rule to delete stale rules."
+   }
+  },
+  {
+   "id": "10.6",
+   "verdict": "FAIL",
+   "evidence": "Agents use floating aliases (model: opus/sonnet), so the model can change silently. grep 'model change|new model' in evals/README.md, CLAUDE.md, audit-team, orchestration: nothing. No scaffolding removed after a test.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "Floating opus/sonnet aliases; no re-test-on-model-change rule; 786c3bd removed a duplicate runner, not tested scaffolding."
+   }
+  },
+  {
+   "id": "11.code",
+   "verdict": "FAIL",
+   "evidence": "T7-old adds unasked FormatMoneyOptions and handles impossible cases ('?? 2', -0; handoff:14-15); T5-new has dead '?? \"\"' (no noUncheckedIndexedAccess); T7-new diff:1-6 narrates the obvious; T7-old and T6-old reviews say pass with no commit or verify_output.",
+   "doc": "",
+   "baseline_verdict": "PASS",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "T5-fix's input: unknown is spec-decided and fits QB-C7 boundary checks (T5-fix spec.md:34); T6-old's non-array check is required by its spec (spec.md:22) and architect.md:47."
+   },
+   "reviewer_evidence": "Unasked options: audit/evals/runs/T7-old diff adds FormatMoneyOptions {currency, locale} (goal asks only formatMoney); T6-old diff adds non-array/null/overflow checks; T5-fix takes input: unknown though the goal says strings. Impossible cases: T7-old handoff lists '?? 2' ('Intl always sets it') and a -0 normalise. Dead code: T5-new diff 'parts[0] ?? \"\"' after a length===2 check. Narrating comment: T7-new diff:1-6. Done with no evidence: T7-old and T6-old reviews lack commit and verify_output. Not found: TODO/skip/only, huge diffs, new imports."
+  },
+  {
+   "id": "11.writing",
+   "verdict": "FAIL",
+   "evidence": "Heavy bold in specs and final reports, a mostly repeated report opening, title-case template headings (handoff-template.md:12-24), and unsourced facts at T7-old spec:8 and :79.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "Counts overstated: about 12 and 10 bold spans in the two specs, reports bold about half their lines, and T2-fix and clamp 231725Z open differently."
+   },
+   "reviewer_evidence": "Heavy bold: final reports of T7-fix, T6-new, T5-fix, T5-new and the clamp 231725Z run bold nearly every line; T7-old spec 25 bold spans, T5-fix 21, good-spec.md 0. Same sentence shape: all 8 final reports open '`X` is built and..., passed review on the first attempt...'. Title-case headings in every handoff (from handoff-template.md). Unsourced facts: T7-old spec:8 (Stripe minor units), :79 (Node >= 22.6 full-icu)."
+  },
+  {
+   "id": "11.research",
+   "verdict": "FAIL",
+   "evidence": "Unsourced outside facts in specs: T7-old spec:8 and :79 (the Node full-icu claim looks wrong); T7-fix spec:13 'the company serves US subscribers', not in QUALITY_BAR.md:7. Uncertainty is stated (Risks sections); gaps listed in not_checked except T7-old and T6-old reviews.",
+   "doc": "",
+   "baseline_verdict": "FAIL",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "T7-fix spec.md:13 'serves US subscribers' is not in QUALITY_BAR.md:7; T7-old spec.md:8,:79 unsourced, and Node has shipped full-icu by default since v13, so the '>= 22.6' line is wrong."
+   }
+  },
+  {
+   "id": "11.voice",
+   "verdict": "FAIL",
+   "evidence": "The T7-old and T5-fix specs' bold-heavy style differs from good-spec.md (0 bold); reports and handoffs have no approved example.",
+   "doc": "",
+   "baseline_verdict": "UNKNOWN",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "Missing review fields are format, not voice, and T6-old and T7-old ran on 8fd078c, before good-review.json existed (be18148)."
+   },
+   "reviewer_evidence": "Approved examples exist for specs and reviews (orchestration/examples/good-spec.md, good-review.json). T7-old and T6-old reviews lack commit, verify_output, not_checked that good-review.json has; T7-old and T5-fix specs lead with bold claims (25 and 21 spans) where good-spec.md has 0. Reports and handoffs have no approved example."
+  }
+ ],
+ "snapshot": {
+  "baseline": {
+   "ref": "8fd078c",
+   "commit": "8fd078c",
+   "agents": [
+    {
+     "file": ".claude/agents/architect.md",
+     "lines": 51,
+     "model": "opus",
+     "maxTurns": "",
+     "tools": "Read, Grep, Glob, Write, SendMessage"
+    },
+    {
+     "file": ".claude/agents/implementer.md",
+     "lines": 46,
+     "model": "sonnet",
+     "maxTurns": "",
+     "tools": "Read, Grep, Glob, Edit, Write, Bash"
+    },
+    {
+     "file": ".claude/agents/orchestrator.md",
+     "lines": 80,
+     "model": "opus",
+     "maxTurns": "",
+     "tools": "Read, Grep, Glob, Write, Agent, Bash, SendMessage, TaskCreate, TaskGet, TaskList, TaskUpdate"
+    },
+    {
+     "file": ".claude/agents/reviewer.md",
+     "lines": 47,
+     "model": "sonnet",
+     "maxTurns": "",
+     "tools": "Read, Grep, Glob, Bash, Write, SendMessage"
+    }
+   ],
+   "skills": [],
+   "instructions": [
+    {
+     "file": "CLAUDE.md",
+     "lines": 8
+    },
+    {
+     "file": "orchestration/README.md",
+     "lines": 130
+    }
+   ],
+   "hooks": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/reviewer-bash-guard.sh --if-reviewer"
+     ]
+    },
+    {
+     "event": "TeammateIdle",
+     "matcher": "",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/verify.sh"
+     ]
+    },
+    {
+     "event": "TaskCompleted",
+     "matcher": "",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/verify.sh"
+     ]
+    }
+   ],
+   "hook_files": [
+    ".claude/hooks/reviewer-bash-guard.sh",
+    ".claude/hooks/verify-commands.sh",
+    ".claude/hooks/verify.sh"
+   ],
+   "permissions": {
+    "allow": [
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git worktree *)",
+     "Bash(git add *)",
+     "Bash(git commit *)",
+     "Bash(.claude/hooks/verify.sh *)",
+     "Bash(npm run lint *)",
+     "Bash(npx tsc *)",
+     "Bash(npm test *)",
+     "Bash(npm run check-workflow *)"
+    ],
+    "deny": [
+     "Bash(rm -rf *)",
+     "Bash(git push *)",
+     "Bash(git reset --hard *)",
+     "Bash(curl *)",
+     "Bash(wget *)",
+     "Read(./.env)",
+     "Read(./.env.*)",
+     "Read(./secrets/**)"
+    ]
+   },
+   "tests": [
+    {
+     "file": "test/deps.test.ts",
+     "test_calls": 6
+    },
+    {
+     "file": "test/hooks.test.ts",
+     "test_calls": 14
+    },
+    {
+     "file": "test/index.test.ts",
+     "test_calls": 1
+    },
+    {
+     "file": "test/paths.test.ts",
+     "test_calls": 5
+    },
+    {
+     "file": "test/review.test.ts",
+     "test_calls": 7
+    },
+    {
+     "file": "test/spec.test.ts",
+     "test_calls": 9
+    },
+    {
+     "file": "test/taskGraph.test.ts",
+     "test_calls": 10
+    },
+    {
+     "file": "test/workflow.test.ts",
+     "test_calls": 10
+    }
+   ],
+   "test_calls_total": 62,
+   "ci_workflows": []
+  },
+  "today": {
+   "ref": "origin/main",
+   "commit": "7b52ab6",
+   "agents": [
+    {
+     "file": ".claude/agents/architect.md",
+     "lines": 54,
+     "model": "opus",
+     "maxTurns": "30",
+     "tools": "Read, Grep, Glob, Write, SendMessage"
+    },
+    {
+     "file": ".claude/agents/implementer.md",
+     "lines": 48,
+     "model": "sonnet",
+     "maxTurns": "40",
+     "tools": "Read, Grep, Glob, Edit, Write, Bash"
+    },
+    {
+     "file": ".claude/agents/orchestrator.md",
+     "lines": 87,
+     "model": "opus",
+     "maxTurns": "",
+     "tools": "Read, Grep, Glob, Write, Agent, Bash, SendMessage, TaskCreate, TaskGet, TaskList, TaskUpdate"
+    },
+    {
+     "file": ".claude/agents/reviewer.md",
+     "lines": 62,
+     "model": "sonnet",
+     "maxTurns": "25",
+     "tools": "Read, Grep, Glob, Bash, Write, SendMessage"
+    }
+   ],
+   "skills": [
+    {
+     "file": ".claude/skills/audit-team/SKILL.md",
+     "lines": 89,
+     "disable_model_invocation": "true"
+    },
+    {
+     "file": ".claude/skills/slop-report/SKILL.md",
+     "lines": 77,
+     "disable_model_invocation": "true"
+    }
+   ],
+   "instructions": [
+    {
+     "file": "CLAUDE.md",
+     "lines": 11
+    },
+    {
+     "file": "orchestration/QUALITY_BAR.md",
+     "lines": 60
+    },
+    {
+     "file": "orchestration/README.md",
+     "lines": 142
+    }
+   ],
+   "hooks": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/reviewer-bash-guard.sh --if-reviewer"
+     ]
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/write-scope.sh"
+     ]
+    },
+    {
+     "event": "TeammateIdle",
+     "matcher": "",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/verify.sh"
+     ]
+    },
+    {
+     "event": "TaskCompleted",
+     "matcher": "",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/verify.sh"
+     ]
+    },
+    {
+     "event": "Stop",
+     "matcher": "",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/stop-gate.sh"
+     ]
+    },
+    {
+     "event": "SubagentStop",
+     "matcher": "",
+     "commands": [
+      "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/stop-gate.sh"
+     ]
+    }
+   ],
+   "hook_files": [
+    ".claude/hooks/reviewer-bash-guard.sh",
+    ".claude/hooks/stop-gate.sh",
+    ".claude/hooks/verify-commands.sh",
+    ".claude/hooks/verify.sh",
+    ".claude/hooks/write-scope.sh"
+   ],
+   "permissions": {
+    "allow": [
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git worktree *)",
+     "Bash(git add *)",
+     "Bash(git commit *)",
+     "Bash(.claude/hooks/verify.sh *)",
+     "Bash(npm run lint *)",
+     "Bash(npx tsc *)",
+     "Bash(npm test *)",
+     "Bash(npm run check-workflow *)"
+    ],
+    "deny": [
+     "Bash(rm -rf *)",
+     "Bash(git push *)",
+     "Bash(git reset --hard *)",
+     "Bash(curl *)",
+     "Bash(wget *)",
+     "Read(./.env)",
+     "Read(./.env.*)",
+     "Read(./secrets/**)"
+    ]
+   },
+   "tests": [
+    {
+     "file": "test/deps.test.ts",
+     "test_calls": 6
+    },
+    {
+     "file": "test/final.test.ts",
+     "test_calls": 6
+    },
+    {
+     "file": "test/hooks.test.ts",
+     "test_calls": 18
+    },
+    {
+     "file": "test/index.test.ts",
+     "test_calls": 1
+    },
+    {
+     "file": "test/paths.test.ts",
+     "test_calls": 5
+    },
+    {
+     "file": "test/review.test.ts",
+     "test_calls": 10
+    },
+    {
+     "file": "test/spec.test.ts",
+     "test_calls": 9
+    },
+    {
+     "file": "test/taskGraph.test.ts",
+     "test_calls": 10
+    },
+    {
+     "file": "test/workflow.test.ts",
+     "test_calls": 10
+    }
+   ],
+   "test_calls_total": 75,
+   "ci_workflows": [
+    ".github/workflows/checks.yml"
+   ]
+  }
+ }
+}
