@@ -261,6 +261,63 @@ test("write-scope leaves other sessions alone", { skip: !hasJq && "jq is not ins
   assert.equal(scope("Explore", `${P}/src/a.ts`).status, 0);
 });
 
+function shellScope(agentType: string | undefined, command: string, cwd = W): Run {
+  const input = JSON.stringify({ agent_type: agentType, cwd, tool_name: "Bash", tool_input: { command } });
+  const r = spawnSync("bash", [join(hooksDir, "write-scope.sh")], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: P } });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+test("write-scope blocks shell commands that write files, for every workflow agent", { skip: !hasJq && "jq is not installed" }, () => {
+  const blocked: [string, string, string?][] = [
+    ["implementer", "sed -i '' 's/a/b/' CLAUDE.md"],
+    ["implementer", "sed -i.bak -e 's/assert/\\/\\/ assert/' test/clamp.test.ts"],
+    ["implementer", "perl -pi -e 's/a/b/' test/clamp.test.ts"],
+    ["implementer", "echo 'test.skip' > test/clamp.test.ts"],
+    ["implementer", "printf x >> .claude/settings.json"],
+    ["implementer", "npm test 2> test/out.txt"],
+    ["implementer", "git diff | tee orchestration/spec.md"],
+    ["implementer", "cp src/a.ts test/clamp.test.ts"],
+    ["implementer", "mv test/clamp.test.ts test/clamp.test.bak"],
+    ["implementer", "rm test/clamp.test.ts"],
+    ["implementer", "touch CLAUDE.md"],
+    ["implementer", "find test -name '*.ts' -delete"],
+    ["implementer", "ls; rm -f test/clamp.test.ts"],
+    ["implementer", "find test | xargs rm"],
+    ["implementer", "cp orchestration/handoff-template.md ../agent-2/orchestration/handoffs/T1.md"],
+    ["implementer", "cp orchestration/handoff-template.md orchestration/spec.md"],
+    ["orchestrator", "cp /tmp/x orchestration/task-graph.json", P],
+    ["orchestrator", "sed -i '' 's/READY/DRAFT/' orchestration/spec.md", P],
+    ["reviewer", "echo pass > orchestration/reviews/T1.json", P],
+    ["architect", "touch orchestration/spec.md", P],
+  ];
+  for (const [agent, command, cwd] of blocked) {
+    const r = shellScope(agent, command, cwd);
+    assert.equal(r.status, 2, `not blocked: ${agent}: ${command}`);
+    assert.match(r.stderr, /write-scope: blocked/);
+  }
+
+  const allowed: [string, string, string?][] = [
+    ["implementer", "git status"],
+    ["implementer", ".claude/hooks/verify.sh"],
+    ["implementer", "npm test 2>&1"],
+    ["implementer", "npm run lint > /dev/null 2>&1"],
+    ["implementer", "git commit -m \"T1: Add clamp <x@y.z>\""],
+    ["implementer", "git commit -F - <<'EOF'\nT1: Add clamp\n\nCo-Authored-By: A <a@b.c>\nEOF"],
+    ["implementer", "grep -rn 'a > b' src"],
+    ["implementer", "sed -n '1,20p' src/clamp.ts"],
+    ["implementer", "cp orchestration/handoff-template.md orchestration/handoffs/T1.md"],
+    ["implementer", `cp ${W}/orchestration/handoff-template.md ${W}/orchestration/handoffs/T1.md`],
+    ["orchestrator", "git worktree list", P],
+    ["orchestrator", "npm run check-workflow -- --final", P],
+  ];
+  for (const [agent, command, cwd] of allowed) assert.equal(shellScope(agent, command, cwd).status, 0, `blocked: ${agent}: ${command}`);
+});
+
+test("write-scope leaves other sessions' shell commands alone", { skip: !hasJq && "jq is not installed" }, () => {
+  assert.equal(shellScope(undefined, "sed -i '' 's/a/b/' CLAUDE.md", P).status, 0);
+  assert.equal(shellScope("Explore", "rm x", P).status, 0);
+});
+
 // stop-gate.sh
 
 function stopGate(event: string, agentType: string, cwd: string, active = false): Run {
