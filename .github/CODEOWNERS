@@ -1,0 +1,7 @@
+# Changes to the team's rules, gates and records need the owner's review.
+# Takes effect when the ruleset on main requires review from code owners.
+/.claude/        @elijahmontas-cmyk
+/.github/        @elijahmontas-cmyk
+/CLAUDE.md       @elijahmontas-cmyk
+/orchestration/  @elijahmontas-cmyk
+/src/            @elijahmontas-cmyk
