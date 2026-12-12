@@ -51,7 +51,7 @@ A task is ready when it is pending and every task in its `depends_on` is complet
 For each ready task, up to 2 at a time (send parallel calls in one message):
 
 1. Spawn an implementer: Agent with `subagent_type: "implementer"` and `isolation: "worktree"` on the call, and **no `name`**. A name would start it as a teammate in the main checkout, and the `isolation` line in its definition doesn't prevent that.
-2. The prompt gives: task_id, attempt number, title, owned_files, the `spec.md` sections and criteria ids, and the base branch. On a retry, also give the exact `failing_log` from the review file, the previous handoff path and the previous branch.
+2. The prompt gives: task_id, attempt number, title, owned_files, the `spec.md` sections and criteria ids, and the base branch. It also gives the **absolute path** of `spec.md` in the main checkout: `spec.md` isn't committed, so the worktree doesn't contain it. On a retry, also give the exact `failing_log` from the review file, the previous handoff path and the previous branch.
 3. Set the task to `in_progress` with TaskUpdate (owner `implementer`). In the mirror, set `status: "in_progress"`, `assigned_agent: "implementer"`, and add 1 to `attempts`.
 
 ### 4. Review

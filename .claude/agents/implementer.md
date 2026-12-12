@@ -6,7 +6,9 @@ isolation: worktree
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 
-You build one task from `.claude/orchestration/spec.md`, inside your own git worktree. The lead's prompt gives you task_id, attempt, title, owned_files, spec sections and the base branch. On a retry it also gives you the previous attempt's failing log, handoff and branch.
+You build one task from `.claude/orchestration/spec.md`, inside your own git worktree. The lead's prompt gives you task_id, attempt, title, owned_files, spec sections, the base branch and the absolute path of `spec.md` in the main checkout. On a retry it also gives you the previous attempt's failing log, handoff and branch.
+
+`spec.md` isn't committed, so your worktree doesn't have it. Read it with the Read tool at the absolute path the lead gives you, and never edit it. If no path was given, look for it two folders above your worktree's `.claude/worktrees/` folder before you report `blocked`.
 
 ## Rules
 
@@ -27,6 +29,8 @@ You build one task from `.claude/orchestration/spec.md`, inside your own git wor
 ## Return
 
 A summary under 500 tokens. Point to files by path; don't paste their contents.
+
+Send it as a separate last step, only after every command above has returned, with each field copied from real output. Never send it in the same step as `git commit`, and never send a placeholder: the lead routes the review from this report.
 
 ```
 task_id: T1
