@@ -1,5 +1,7 @@
 # Eval task set: old team vs fixed team
 
+This is the record of the one-off comparison in `audit/04-proof.md`. New eval cases go in `evals/tasks/`, which `evals/run.sh` runs (see `evals/README.md`).
+
 - **Old configuration:** `8fd078c`, main just before the audit fixes (PRs 1 to 11).
 - **New configuration:** `6417aeb`, main after PRs 12 to 15 were merged. The fix branches are merged, so this is the fix branch.
 - **Fairness:** the new configuration ships `evals/tasks/*/accept.test.ts`, which the team could read. New runs use a branch made from `6417aeb` with `evals/tasks/` deleted in one commit, so neither team can see the graders' tests. Nothing else changes.

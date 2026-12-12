@@ -36,13 +36,16 @@ If the trace cannot be completed, say which link is unknown and why. Do not gues
 
 ## 3. Add an eval case
 
-Add a new task to `audit/evals/tasks.md`. Number it after the last one, and follow the format of the existing tasks:
+Add the case to the eval set that `evals/run.sh` runs, as a new folder `evals/tasks/<short-name>/`. Follow the existing tasks, for example `evals/tasks/clamp/`.
 
-- one line on where the escape came from, with a link or path
-- the request, as a quoted line
-- 3 to 5 yes/no criteria, each tied to a `QB-` id from `orchestration/QUALITY_BAR.md`, and at least one that fails on the escaped output
+- `goal.txt`: the request, on one line, as it would be passed to the orchestrator.
+- `accept.test.ts`: the hidden acceptance test. It reads the worktree from `EVAL_ROOT`, in the same style as the others, and checks the code the request asks for.
+- `criteria.md`: these three things.
+  - One line on where the escape came from, with a link or path.
+  - 3 to 5 yes/no criteria, each tied to a `QB-` id from `orchestration/QUALITY_BAR.md`.
+  - At least one criterion that fails on the escaped output.
 
-If a hidden acceptance test can check the request, add `audit/evals/accept/<id>-<name>.test.ts` in the same style as the others. It reads the worktree from `EVAL_ROOT`.
+If the escape is in the workflow's records (spec, handoff, review or report) rather than the code, the fix in step 4 belongs in `check-workflow`. The runner already runs `check-workflow --final` as its gate.
 
 ## 4. Propose one fix, at the strongest layer
 
@@ -52,7 +55,7 @@ Pick exactly one fix, at the first layer that can catch this escape:
 2. A **gate**: a hook or permission rule that blocks it.
 3. An **instruction**: a line in an agent prompt or `QUALITY_BAR.md`. Use this only when no check or gate can catch it, and say why not.
 
-Add a test that fails before the fix and passes after it. For an instruction-only fix, the eval case from step 3 is the test.
+Add a test that fails before the fix and passes after it. For an instruction-only fix, the eval case from step 3 is the test: run it with `evals/run.sh <short-name> before` and `after`, as `evals/README.md` describes, and only with the owner's go-ahead.
 
 ## 5. Open the pull request
 
@@ -65,10 +68,10 @@ Add a test that fails before the fix and passes after it. For an instruction-onl
    - the trace: agent, brief and missing check
    - the layer chosen, and why
    - the command output that shows the fix works
-6. If the fix touches `.claude/agents/`, `.claude/hooks/`, `.claude/settings.json` or `orchestration/`, the description says that the eval set must be rerun before merge. Give the rerun's likely cost (about $1 per task per configuration), and ask the owner before spending it.
+6. If the fix touches `.claude/agents/`, `.claude/hooks/`, `.claude/settings.json` or `orchestration/`, the description says that the eval set must be rerun before merge, as `evals/README.md` describes. Give the rerun's likely cost (about $0.50 to $1 per task per run), and ask the owner before spending it.
 7. If pushing is not possible here, save the commit with `git format-patch` and say where it is.
 8. Never merge.
 9. Reply with:
    - the pull request link or patch path
-   - the new eval case id
+   - the new eval case folder
    - one line on the trace

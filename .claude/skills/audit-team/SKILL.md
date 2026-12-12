@@ -24,7 +24,7 @@ Write the command evidence the reviewers need to `audit/reports/work/<date>/evid
 - `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run check-workflow`.
 - `ls -l .claude/hooks`, and one run of each hook that shows it blocks.
 - `gh api repos/<owner>/<repo>/rulesets` and `gh api repos/<owner>/<repo>/branches/main/protection`. If `gh` is not available, write that, and leave the section 8 checks it affects as UNKNOWN.
-- The 10 newest run outputs under `audit/evals/runs/` and `orchestration/` are the samples for section 11.
+- The samples for section 11 are the 10 newest run outputs, taken from `evals/runs/` (local, gitignored), `evals/results.jsonl`, `audit/evals/runs/` and `orchestration/`.
 
 ## 3. Judge, with read-only reviewers
 
