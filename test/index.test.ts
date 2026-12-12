@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { add } from "../src/index.ts";
+import * as api from "../src/index.ts";
 
-test("add returns the sum", () => {
-  assert.equal(add(2, 3), 5);
+test("index exports the checkers", () => {
+  for (const name of ["checkWorkflow", "checkSpec", "parseSpec", "checkTaskGraph", "checkReview", "pathsOverlap"]) {
+    assert.equal(typeof (api as Record<string, unknown>)[name], "function", name);
+  }
 });
