@@ -208,3 +208,89 @@ test("guard blocks bad hook input", { skip: !hasJq && "jq is not installed" }, (
   const r = run(join(guardDir, "reviewer-bash-guard.sh"), [], { input: "not json" });
   assert.equal(r.status, 2);
 });
+
+// write-scope.sh
+
+const P = "/repo";
+const W = `${P}/.claude/worktrees/agent-1`;
+
+function scope(agentType: string | undefined, filePath: string, cwd = P): Run {
+  const input = JSON.stringify({ agent_type: agentType, cwd, tool_name: "Write", tool_input: { file_path: filePath } });
+  const r = spawnSync("bash", [join(hooksDir, "write-scope.sh")], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: P } });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+test("write-scope lets each agent write only its own artifacts", { skip: !hasJq && "jq is not installed" }, () => {
+  const allowed: [string, string, string?][] = [
+    ["architect", `${P}/orchestration/spec.md`],
+    ["reviewer", `${P}/orchestration/reviews/T1.json`],
+    ["orchestrator", `${P}/orchestration/task-graph.json`],
+    ["orchestrator", `${P}/orchestration/handoffs/T1.md`],
+    ["implementer", `${W}/src/clamp.ts`, W],
+    ["implementer", `${W}/orchestration/handoffs/T1.md`, W],
+    ["implementer", `${W}/src/deep/x.ts`, `${W}/src`],
+  ];
+  for (const [agent, path, cwd] of allowed) assert.equal(scope(agent, path, cwd).status, 0, `${agent} ${path}`);
+
+  const blocked: [string, string, string?][] = [
+    ["architect", `${P}/src/a.ts`],
+    ["architect", `${P}/CLAUDE.md`],
+    ["reviewer", `${W}/src/clamp.ts`],
+    ["reviewer", `${P}/orchestration/reviews/sub/T1.json`],
+    ["orchestrator", `${P}/src/a.ts`],
+    ["orchestrator", `${P}/orchestration/spec.md`],
+    ["orchestrator", `${P}/orchestration/reviews/T1.json`],
+    ["orchestrator", `${P}/orchestration/README.md`],
+    ["implementer", `${P}/src/clamp.ts`, P],
+    ["implementer", `${P}/src/clamp.ts`, W],
+    ["implementer", `${P}/.claude/worktrees/agent-2/src/a.ts`, W],
+    ["implementer", `${W}/CLAUDE.md`, W],
+    ["implementer", `${W}/.claude/settings.json`, W],
+    ["implementer", `${W}/orchestration/spec.md`, W],
+    ["architect", `${P}/orchestration/../src/a.ts`],
+  ];
+  for (const [agent, path, cwd] of blocked) {
+    const r = scope(agent, path, cwd);
+    assert.equal(r.status, 2, `not blocked: ${agent} ${path}`);
+    assert.match(r.stderr, /write-scope: blocked/);
+  }
+});
+
+test("write-scope leaves other sessions alone", { skip: !hasJq && "jq is not installed" }, () => {
+  assert.equal(scope(undefined, `${P}/CLAUDE.md`).status, 0);
+  assert.equal(scope("Explore", `${P}/src/a.ts`).status, 0);
+});
+
+// stop-gate.sh
+
+function stopGate(event: string, agentType: string, cwd: string, active = false): Run {
+  const dir = hooks("stop-gate.sh", 'LINT_CMD=""\nTYPECHECK_CMD=""\nTEST_CMD="test -f ok"\n');
+  copyFileSync(join(hooksDir, "verify.sh"), join(dir, "verify.sh"));
+  const input = JSON.stringify({ hook_event_name: event, agent_type: agentType, cwd, stop_hook_active: active });
+  const project = join(cwd, "..", "..", "..");
+  const r = spawnSync("bash", [join(dir, "stop-gate.sh")], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: project } });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+function worktree(): string {
+  const project = mkdtempSync(join(tmpdir(), "wf-proj-"));
+  const wt = join(project, ".claude", "worktrees", "agent-1");
+  mkdirSync(wt, { recursive: true });
+  return wt;
+}
+
+test("stop-gate blocks an implementer whose worktree fails verify, once", { skip: !hasJq && "jq is not installed" }, () => {
+  const wt = worktree();
+  const r = stopGate("SubagentStop", "implementer", wt);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /verify failed at test/);
+  assert.equal(stopGate("SubagentStop", "implementer", wt, true).status, 0, "blocked again while stop_hook_active");
+  writeFileSync(join(wt, "ok"), "");
+  assert.equal(stopGate("SubagentStop", "implementer", wt).status, 0);
+});
+
+test("stop-gate ignores other agents", { skip: !hasJq && "jq is not installed" }, () => {
+  const wt = worktree();
+  assert.equal(stopGate("SubagentStop", "reviewer", wt).status, 0);
+  assert.equal(stopGate("Stop", "Explore", wt).status, 0);
+});

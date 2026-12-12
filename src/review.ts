@@ -15,9 +15,28 @@ export interface Review {
   failing_log: string;
   findings: Finding[];
   checked_against: string;
+  /** The branch commit the review checked. check-workflow --final compares it with the branch head. */
+  commit: string;
+  /** The line verify.sh printed for the worktree. On pass it must start "verify passed in ". */
+  verify_output: string;
+  /** What the review did not or could not check; "" if nothing. */
+  not_checked: string;
 }
 
-const KEYS = ["task_id", "result", "attempt", "failing_log", "findings", "checked_against"] as const;
+const KEYS = [
+  "task_id",
+  "result",
+  "attempt",
+  "failing_log",
+  "findings",
+  "checked_against",
+  "commit",
+  "verify_output",
+  "not_checked",
+] as const;
+
+/** A finding must point at something the review can stand on: a criterion, the file scope, or verify.sh. */
+const FINDING_BASIS = /\bAC-\d+\b|owned_files|verify|^cannot verify:/i;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -65,6 +84,18 @@ export function checkReview(data: unknown, file: string, expectedTaskId?: string
   if (typeof data.checked_against !== "string" || data.checked_against.trim() === "") {
     add("checked_against must name the spec sections checked");
   }
+  if (typeof data.commit !== "string" || !/^[0-9a-f]{7,40}$/.test(data.commit)) {
+    add("commit must be the reviewed commit hash (7 to 40 hex characters)");
+  }
+  if (typeof data.verify_output !== "string") add("verify_output must be a string");
+  else if (data.result === "pass") {
+    if (!data.verify_output.startsWith("verify passed in ")) {
+      add('verify_output must be the "verify passed in ..." line on pass');
+    } else if (data.verify_output.includes("not configured")) {
+      add("pass with skipped verify steps: a review can't pass checks that didn't run");
+    }
+  }
+  if (typeof data.not_checked !== "string") add('not_checked must be a string ("" if nothing)');
 
   if (!Array.isArray(data.findings)) {
     add("findings must be an array");
@@ -80,6 +111,9 @@ export function checkReview(data: unknown, file: string, expectedTaskId?: string
         add("line must be a whole number, 0 or more", where);
       }
       if (typeof f.issue !== "string" || f.issue.trim() === "") add("issue must be a non-empty string", where);
+      else if (!FINDING_BASIS.test(f.issue)) {
+        add('issue must cite an AC id, owned_files or verify, or start with "cannot verify:"', where);
+      }
     });
   }
 

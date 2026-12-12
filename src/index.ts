@@ -2,6 +2,7 @@
 // The CLI is src/cli.ts (npm run check-workflow).
 
 export * from "./deps.ts";
+export * from "./final.ts";
 export * from "./issues.ts";
 export * from "./paths.ts";
 export * from "./review.ts";
