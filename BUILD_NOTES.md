@@ -26,7 +26,10 @@ Test goal (from the earlier turn): a zero-dependency CommonJS string library wit
 
 - [x] Runs 1 and 2 were stopped early. Run 1 ignored the allow rules (folder not trusted). Run 2 was replaced by run 3 with the new flags.
 - [x] Fixes from run 1, committed and pushed earlier as `0abacf6`: headless has no task-list tools, and an untrusted folder ignores allow rules.
-- [ ] Run 3 (auto mode) in progress. So far:
+- [x] Run 3 (auto mode) finished: success. Findings F1 to F6 and results are below.
+- [x] Fixed F1, F2, F4 and F6 and documented F3 and F5, in commit `fb15e19` on `claude/workflow-test-run`.
+- [ ] Run 4, a confirmation run in the same clone: run 3's artifacts archived to `scratchpad/run3-artifacts`, its task worktrees removed (branches kept), and the fixed files committed to the clone's `main`.
+- Run 3 timeline:
   - The architect wrote `spec.md` with `Status: READY` before any implementer started, so contract first held. The task split was T1 slugify and T2 truncate, sharing no files and with no dependencies.
   - Two implementers started in parallel, each with `isolation: worktree` and no name, as designed. The worktrees are under `.claude/worktrees/agent-*`.
   - task-graph.json was updated: both tasks `in_progress`, attempt 1.
