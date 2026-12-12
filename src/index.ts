@@ -1,5 +1,10 @@
-// Placeholder module so lint, typecheck and test have something to check.
-// Replace with real code once the first spec lands.
-export function add(a: number, b: number): number {
-  return a + b;
-}
+// Checks for the multi-agent workflow's artifacts in .claude/orchestration/.
+// The CLI is src/cli.ts (npm run check-workflow).
+
+export * from "./deps.ts";
+export * from "./issues.ts";
+export * from "./paths.ts";
+export * from "./review.ts";
+export * from "./spec.ts";
+export * from "./taskGraph.ts";
+export * from "./workflow.ts";

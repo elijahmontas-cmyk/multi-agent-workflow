@@ -43,6 +43,7 @@ CLAUDE.md                                  rules summary, points here
 .claude/orchestration/handoff-template.md  what every implementer fills in
 .claude/orchestration/handoffs/<id>.md     handoffs, copied here from the worktrees by the orchestrator
 .claude/orchestration/reviews/<id>.json    review results (written by the reviewer)
+src/                                       the workflow checker (npm run check-workflow), tests in test/
 ```
 
 ## Task states
@@ -85,6 +86,20 @@ Headless (no teammates, agents run as subagents):
 ```bash
 claude -p "Read .claude/orchestration/README.md and run the workflow for: <goal>" --agent orchestrator --permission-mode acceptEdits
 ```
+
+## Checking the artifacts
+
+`npm run check-workflow` reads `.claude/orchestration/` and prints every place the artifacts break the rules, then exits 1. With no problems it prints `check-workflow: ok` and exits 0. Pass a repo root to check another checkout: `npm run check-workflow -- <path>`. The orchestrator runs it after planning and before its final report (`Bash(npm run check-workflow *)` is allowed for that).
+
+It checks:
+
+- `spec.md`: the status line. A READY spec also needs every section filled in, `AC-n` criteria that each task covers, `### Tn:` tasks with `owned_files`, `depends_on` and `covers`, no unknown ids, and no dependency cycles.
+- Overlapping owned_files (same path, or a directory and a path inside it) in two tasks where neither depends on the other, directly or through a chain. In both `spec.md` and `task-graph.json`.
+- `task-graph.json`: field types and states from the `schema` entry; attempts 0 to 3; `blocked` only after 3 attempts; `review` and `completed` need a branch, worktree and handoff; a task can't start before its dependencies are completed; tasks match the spec's owned_files and keep its dependencies (extra ones are fine).
+- Contract first: a task past `pending` needs a READY `spec.md`.
+- `reviews/<id>.json`: exactly the shape in `reviewer.md`, a task_id that matches the file name, and `failing_log` empty on pass and filled on fail. A `completed` task needs a pass review for its current attempt; a `blocked` one needs a fail review for attempt 3.
+
+The code is in `src/` (one module per artifact, plus `workflow.ts` for the cross-checks) and the tests in `test/`.
 
 ## Permissions and hooks
 
