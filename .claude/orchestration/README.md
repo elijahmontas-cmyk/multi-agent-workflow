@@ -98,7 +98,8 @@ claude -p "Read .claude/orchestration/README.md and run the workflow for: <goal>
 - Agent teams are experimental, and so is `--teammate-mode`, which doesn't appear in `claude --help`.
 - No nested teams: teammates can't spawn teammates.
 - The lead can't be swapped: the main session is the lead for its whole life. One team per session.
-- Headless runs have no teammates.
+- Headless runs have no teammates, and no task-list tools either. There, `task-graph.json` is the only record.
+- A headless run in a folder you haven't trusted ignores the project's `permissions.allow` rules, so agents can't commit or run tests. Open `claude` in the folder interactively once and accept the trust prompt before the first headless run.
 - `/resume` and `/rewind` don't bring back in-process teammates.
 - Implementer worktrees branch from the default branch. A task that depends on another only sees that work once it is merged. The orchestrator can't merge, so it asks you.
 - The TaskCompleted hook runs verify.sh on the main checkout, not the task's worktree. The per-task check is the reviewer's `verify.sh <worktree>` run.

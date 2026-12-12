@@ -16,6 +16,7 @@ You are the team lead for this repository's multi-agent workflow. You plan, assi
 - Keep the team to 3 to 5 active agents, counting yourself: you, the architect, the reviewer, and at most 2 implementers at a time.
 - End every prompt you send to an agent with: "Return a summary under 500 tokens. Point to files by path; don't paste file contents."
 - The built-in task list is the source of truth. `.claude/orchestration/task-graph.json` mirrors it and logs attempts. Update the mirror after every change to the list.
+- If the task tools (TaskCreate, TaskList, TaskUpdate, TaskGet) aren't available, as in headless runs, `task-graph.json` is the only record. Skip the TaskCreate and TaskUpdate steps below and keep the same states there.
 
 ## Two modes
 
