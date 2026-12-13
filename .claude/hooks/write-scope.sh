@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse guard for Write, Edit, MultiEdit and NotebookEdit. Each workflow agent may write
+# PreToolUse guard for Write, Edit, MultiEdit, NotebookEdit and Bash. Each workflow agent may write
 # only its own artifacts:
 #
 #   architect     orchestration/spec.md
@@ -7,6 +7,14 @@
 #   orchestrator  orchestration/task-graph.json and orchestration/handoffs/<id>.md
 #   implementer   files inside its own worktree (.claude/worktrees/<name>/), except the workflow's
 #                 rules and records there: CLAUDE.md, .claude/, orchestration/ other than handoffs/
+#
+# Bash: a workflow agent may not write files with shell commands, so it can't get past the table
+# above with sed -i, a redirect, cp and the like (acceptEdits approves several of these without a
+# prompt). The only exception is the implementer's handoff:
+#   cp orchestration/handoff-template.md orchestration/handoffs/<id>.md   (inside its worktree)
+# This reads the command text, so it is a guard, not a boundary: code the agent runs (npm test runs
+# its tests) can still write. `check-workflow --final` is the backstop: it fails a task whose
+# worktree holds uncommitted changes or whose branch changes files outside owned_files.
 #
 # Any other session (no agent_type, or another agent) is not checked, so a person or a
 # workflow-PR session can still edit these files. Owned_files inside the worktree are checked
@@ -28,6 +36,46 @@ esac
 path="$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input" 2>/dev/null)"
 cwd="$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)"
 project="${CLAUDE_PROJECT_DIR:-$cwd}"
+
+if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" == "Bash" ]]; then
+  cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)"
+  command -v perl >/dev/null 2>&1 || { echo "write-scope: blocked: perl is not installed" >&2; exit 2; }
+  # Drop heredoc bodies and quoted text (commit messages, grep patterns, sed scripts), then look
+  # for anything that writes a file. Prints the first one found.
+  found="$(perl -0777 -ne '
+    my $s = $_;
+    $s =~ s/<<-?[ \t]*([\x27"]?)(\w+)\1([^\n]*)\n(?:.*?\n)?[ \t]*\2[ \t]*(?=\n|\z)/<<H$3/gs;
+    $s =~ s/\x27[^\x27]*\x27/Q/g;
+    $s =~ s/"(?:[^"\\]|\\.)*"/Q/g;
+    while ($s =~ /(?<![<>])\d*>>?\|?[ \t]*(?!&)([^\s;&|()<>]+)/g) {
+      next if $1 eq "/dev/null";
+      print "a redirect to $1"; exit;
+    }
+    if ($s =~ /(?:^|[;&|(\n`]|\$\(|\bxargs(?:\s+-\S+)*)\s*(?:sudo\s+|command\s+|env\s+)?(cp|mv|rm|rmdir|unlink|touch|ln|truncate|dd|install|mkdir|chmod|chown|tee|patch)(?![-.\w])/) { print "$1"; exit }
+    if ($s =~ /\bgit\s+(?:-C\s+\S+\s+)?(rm|mv|apply|restore|checkout|clean|stash)\b/) { print "git $1"; exit }
+    if ($s =~ /\bsed\b[^;&|\n]*?\s(?:-[a-zA-Z]*i|--in-place)/) { print "sed -i"; exit }
+    if ($s =~ /\bperl\b[^;&|\n]*?\s-[a-zA-Z]*i/) { print "perl -i"; exit }
+    if ($s =~ /\bfind\b[^;&|\n]*?\s-(delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)\b/) { print "find -$1"; exit }
+  ' <<<"$cmd")"
+  [[ -n "$found" ]] || exit 0
+
+  # The implementer's one allowed copy: the handoff template to its handoff, in its worktree.
+  if [[ "$agent" == "implementer" && "$found" == "cp" ]]; then
+    wt="$project/.claude/worktrees/"
+    if [[ "$cwd" == "$wt"* && "$cmd" =~ ^[[:space:]]*cp[[:space:]]+([^[:space:]\;\&\|\<\>]+)[[:space:]]+([^[:space:]\;\&\|\<\>]+)[[:space:]]*$ ]]; then
+      src="${BASH_REMATCH[1]}"; dst="${BASH_REMATCH[2]}"
+      name="${cwd#"$wt"}"; root="$wt${name%%/*}"
+      [[ "$src" == /* ]] || src="$cwd/$src"
+      [[ "$dst" == /* ]] || dst="$cwd/$dst"
+      rest="${dst#"$root/orchestration/handoffs/"}"
+      if [[ "$src" == "$root/orchestration/handoff-template.md" && "$rest" != "$dst" && "$rest" != */* && "$rest" == *.md && "$dst" != *"/../"* && "$dst" != *"/./"* ]]; then
+        exit 0
+      fi
+    fi
+  fi
+  echo "write-scope: blocked: the $agent may not write files with shell commands (found: $found). Use Write or Edit, which this hook checks against the files you may write." >&2
+  exit 2
+fi
 
 block() {
   echo "write-scope: blocked: the $agent may not write $path. $1" >&2

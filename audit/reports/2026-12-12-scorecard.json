@@ -12,8 +12,8 @@
  "method": "Five read-only Explore reviewers (sections 1-5, 6-7, 8, 9-10, 11) with one shared brief; one fresh Explore disprover on every FAIL. Evidence: audit/reports/work/2026-12-12/evidence.md.",
  "totals": {
   "PASS": 39,
-  "FAIL": 26,
-  "UNKNOWN": 3,
+  "FAIL": 28,
+  "UNKNOWN": 1,
   "N/A": 1
  },
  "disprover_totals": {
@@ -390,10 +390,17 @@
   },
   {
    "id": "8.1",
-   "verdict": "UNKNOWN",
-   "evidence": "Rulesets and branch protection not read (gh not installed). checks.yml:2 comment asks for a required check; a comment enforces nothing. d39c5ab and 0abacf6 went straight to main before PR 1. All merges are by the owner account, which also authors agent PRs. Settle with gh api .../rulesets and .../branches/main/protection.",
-   "doc": "https://code.claude.com/docs/en/github-actions",
-   "baseline_verdict": "FAIL"
+   "verdict": "FAIL",
+   "evidence": "Ruleset 29381558 'protect main' is active on ~DEFAULT_BRANCH: blocks deletion and non-fast-forward, requires a PR and status check 'checks', bypass_actors []. But required_approving_review_count is 0, and agent sessions act as the owner's admin account (gh logged in as the owner), so an agent can open and merge a PR with no human step. No classic branch protection (404). PRs #12, #15, #22 have 0 reviews. All 22 merges by the owner account.",
+   "doc": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets",
+   "baseline_verdict": "FAIL",
+   "previous_verdict_this_audit": "UNKNOWN",
+   "previous_evidence_this_audit": "Rulesets and branch protection not read (gh not installed). checks.yml:2 comment asks for a required check; a comment enforces nothing. d39c5ab and 0abacf6 went straight to main before PR 1. All merges are by the owner account, which also authors agent PRs. Settle with gh api .../rulesets and .../branches/main/protection.",
+   "rejudged": "2026-12-12, with gh, on origin/main e28f3d4",
+   "disprover": {
+    "answer": "upheld",
+    "reason": "Only ruleset (incl. parents) is 29381558; no classic protection; personal account so no org rules; 0 approvals required; PRs #12, #15, #22 have 0 reviews."
+   }
   },
   {
    "id": "8.2",
@@ -405,9 +412,12 @@
   {
    "id": "8.3",
    "verdict": "UNKNOWN",
-   "evidence": "Rules say never merge (orchestrator.md:53,87; implementer.md:18; both skills); settings.json:21 denies git push. Nothing denies gh pr merge. Transcript grep 'gh pr merge|merge_pull_request|git merge ': 0 hits. Merges all by the owner account, the same identity as agent PRs. Settle with PR merged_by records.",
-   "doc": "https://code.claude.com/docs/en/permissions",
-   "baseline_verdict": "FAIL"
+   "evidence": "Rules forbid merging (orchestrator.md:53,87; audit-team/SKILL.md:85; slop-report/SKILL.md:73). settings.json:21 denies only Bash(git push *); no rule for gh pr merge. Local transcripts: no merge command. All 22 merges by the owner account, which agents also use, so GitHub's record can't show whether a person or an agent merged. Settle by giving agents their own GitHub identity.",
+   "doc": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets",
+   "baseline_verdict": "FAIL",
+   "previous_verdict_this_audit": "UNKNOWN",
+   "previous_evidence_this_audit": "Rules say never merge (orchestrator.md:53,87; implementer.md:18; both skills); settings.json:21 denies git push. Nothing denies gh pr merge. Transcript grep 'gh pr merge|merge_pull_request|git merge ': 0 hits. Merges all by the owner account, the same identity as agent PRs. Settle with PR merged_by records.",
+   "rejudged": "2026-12-12, with gh, on origin/main e28f3d4"
   },
   {
    "id": "8.4",
@@ -429,10 +439,18 @@
   },
   {
    "id": "8.6",
-   "verdict": "UNKNOWN",
-   "evidence": ".github/CODEOWNERS:3-7 covers /.claude/, /.github/, /CLAUDE.md, /orchestration/, /src/ but not evals/ or audit/STANDARD.md. CODEOWNERS:2 says it takes effect only when the ruleset requires code-owner review; ruleset not read. Sole code owner is the account agent PRs come from.",
-   "doc": "",
-   "baseline_verdict": "FAIL"
+   "verdict": "FAIL",
+   "evidence": "CODEOWNERS:3-7 covers /.claude/, /.github/, /CLAUDE.md, /orchestration/, /src/; codeowners/errors returns []. But the ruleset has require_code_owner_review=false and 0 required approvals, so no human review is enforced (CODEOWNERS:2 says it takes effect only when the ruleset requires code-owner review).",
+   "doc": "https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews",
+   "baseline_verdict": "FAIL",
+   "previous_verdict_this_audit": "UNKNOWN",
+   "previous_evidence_this_audit": ".github/CODEOWNERS:3-7 covers /.claude/, /.github/, /CLAUDE.md, /orchestration/, /src/ but not evals/ or audit/STANDARD.md. CODEOWNERS:2 says it takes effect only when the ruleset requires code-owner review; ruleset not read. Sole code owner is the account agent PRs come from.",
+   "rejudged": "2026-12-12, with gh, on origin/main e28f3d4",
+   "disprover": {
+    "answer": "narrowed",
+    "reason": "An owner approval couldn't be faked as proof of review: GitHub blocks authors from approving their own PRs. With the owner as sole code owner and author, turning the rule on would block every merge until a second account approves.",
+    "stands": "CODEOWNERS is not enforced: require_code_owner_review=false and 0 approvals."
+   }
   },
   {
    "id": "8.7",
@@ -929,5 +947,14 @@
     ".github/workflows/checks.yml"
    ]
   }
+ },
+ "rejudged": {
+  "checks": [
+   "8.1",
+   "8.3",
+   "8.6"
+  ],
+  "commit": "e28f3d4",
+  "method": "one fresh read-only Explore reviewer with gh evidence (evidence.md, last section), one fresh Explore disprover on its FAILs: 8.1 upheld, 8.6 narrowed"
  }
 }

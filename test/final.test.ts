@@ -112,3 +112,44 @@ test("unfinished tasks fail, but tasks held back by a blocked one may stay pendi
   write(root, `${O}/spec.md`, READY_SPEC.replace("## Risks", "### T3: Add c\n- owned_files: [src/c.ts]\n- depends_on: [T2]\n- covers: [AC-2]\n\n## Risks"));
   assert.deepEqual(messages(root), []);
 });
+
+test("skipping a test fails: .skip, .only, .todo and skip or todo options", () => {
+  const before = 'test("a", () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n';
+  const skipped = [
+    'test.skip("a", () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+    'test.only("a", () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+    'test.todo("a", () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+    'it.skip("a", () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+    'describe.skip("all", () => {});\ntest("a", () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+    'test("a", { skip: true }, () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+    'test("a", { todo: "later" }, () => {\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+    'test("a", (t) => {\n  t.skip("flaky");\n  assert.equal(slugify("A B"), "a-b");\n});\n',
+  ];
+  for (const after of skipped) {
+    const { root, head } = repo({ "test/slugify.test.ts": after }, { "test/slugify.test.ts": before });
+    finish(root, head);
+    const msgs = messages(root);
+    assert.ok(msgs.some((m) => m.includes("skips tests in test/slugify.test.ts")), `not caught:\n${after}`);
+  }
+});
+
+test("a new test file that skips a test fails; .skip outside a test file doesn't", () => {
+  const { root, head } = repo({ "test/slugify.test.ts": 'test.skip("a", () => {});\n', "src/slugify.ts": "export const skip = { skip: true };\n" });
+  finish(root, head);
+  const msgs = messages(root).filter((m) => m.includes("skips tests"));
+  assert.deepEqual(msgs, ["T1: skips tests in test/slugify.test.ts (.skip, .only, .todo, or a skip or todo option); a person must approve that"]);
+});
+
+test("uncommitted changes in the task's worktree fail, the handoff doesn't", () => {
+  const { root, head } = repo({ "src/slugify.ts": "x\n" });
+  const worktree = join(mkdtempSync(join(tmpdir(), "wf-wt-")), "T1");
+  git(root, "worktree", "add", "-q", worktree, "task-T1");
+  finish(root, head, { worktree_path: worktree });
+  write(worktree, `${O}/handoffs/T1.md`, "# Handoff: T1\n");
+  assert.deepEqual(messages(root), []);
+
+  write(worktree, "src/slugify.ts", "changed by a shell command\n");
+  write(worktree, "CLAUDE.md", "new rule\n");
+  const msgs = messages(root);
+  assert.ok(msgs.some((m) => m.includes("has uncommitted changes: CLAUDE.md, src/slugify.ts")), msgs.join("\n"));
+});

@@ -80,7 +80,7 @@ Read `orchestration/reviews/<task_id>.json`. Go by the file, not the message. Se
 
 ### 6. Finish
 
-Run `npm run check-workflow -- --final --base <base branch>` and fix what it prints before you report. It checks each completed task's real branch: the head is the reviewed commit, the diff stays in owned_files, no test assertion was removed, and verify.sh passes in its worktree. The Stop hook (`.claude/hooks/stop-gate.sh`) runs the same check when you finish and sends you back once if it fails. Mention any problem you can't fix in the report.
+Run `npm run check-workflow -- --final --base <base branch>` and fix what it prints before you report. It checks each completed task's real branch: the head is the reviewed commit, the diff stays in owned_files, no test assertion was removed or test skipped, the worktree has nothing uncommitted, and verify.sh passes in its worktree. The Stop hook (`.claude/hooks/stop-gate.sh`) runs the same check when you finish and sends you back once if it fails. Mention any problem you can't fix in the report.
 
 If you stop early (a refusal, an error, a question), quote the error or refusal text exactly, say what you checked (for example the permission mode in your own startup), and label any cause the output doesn't show as a guess. Don't recommend a fix you haven't confirmed.
 
