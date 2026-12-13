@@ -599,14 +599,19 @@ function decisionsOf(info: RunInfo): Decision[] {
         const summary = asked && typeof asked.body.summary === "string" ? q(asked.body.summary) : "a request";
         const d = m.body.decision;
         const own = typeof m.body.text === "string" && m.body.text ? `: ${cut(m.body.text, 120)}` : "";
-        text =
-          d === "approve"
-            ? `You approved ${summary}.`
-            : d === "edit"
-              ? `You approved ${summary} with a change${typeof m.body.edited === "string" ? `: ${cut(m.body.edited, 120)}` : ""}.`
-              : d === "decline"
-                ? `You declined ${summary}${own}.`
-                : `You answered ${summary}${own}.`;
+        const isQuestion = asked?.type === "question";
+        const choice = d === "approve" && isQuestion && typeof asked.body.default === "string" ? asked.body.default : d === "edit" && typeof m.body.edited === "string" ? m.body.edited : "";
+        text = end(
+          isQuestion && choice
+            ? `You chose ${q(cut(choice, 120))} for ${summary}`
+            : d === "approve"
+              ? `You approved ${summary}`
+              : d === "edit"
+                ? `You approved ${summary} with a change${choice ? `: ${cut(choice, 120)}` : ""}`
+                : d === "decline"
+                  ? `You declined ${summary}${own}`
+                  : `You answered ${summary}${own}`,
+        );
       }
       return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, problem: m.type === "reply" ? replyProblem(r, m) : "" };
     });

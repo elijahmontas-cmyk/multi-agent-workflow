@@ -424,3 +424,12 @@ test("the view: your open run's request can be answered, and says how long the t
     assert.deepEqual(v.runs[0].stop, { can: true, can_now: false, sent: "" });
   });
 });
+
+test("Your decisions: an approved question names the choice, with one end mark", { skip }, async () => {
+  const dir = project();
+  const q = ask(dir);
+  answer(dir, q);
+  const { buildView } = await import("../src/dashboard/view.ts");
+  const v = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") });
+  assert.equal(v.decisions[0].text, "You chose “Cents” for “Cents or dollars?”");
+});
