@@ -164,7 +164,8 @@ test("run-record --hook records the Claude Code process at SessionStart, for a n
     const rec = JSON.parse(readFileSync(join(dir, "orchestration", "run.json"), "utf8")) as Record<string, unknown>;
     // The hook's parent here is this test process (bash is not a shell wrapper it skips past).
     assert.equal(rec.pid, process.pid, `keep=${keep}`);
-    assert.match(String(rec.pid_command), /node/);
+    // ps names the process differently by platform ("node" on macOS, "MainThread" on Linux).
+    assert.equal(rec.pid_command, spawnSync("ps", ["-o", "comm=", "-p", String(process.pid)], { encoding: "utf8" }).stdout.trim());
     assert.ok(String(rec.pid_started).length > 10);
     if (keep) assert.equal(rec.source, "eval", "the eval run is kept");
   }
