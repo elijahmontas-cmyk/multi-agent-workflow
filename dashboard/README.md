@@ -8,6 +8,7 @@ A local web page for the agent team. In five seconds it answers: is anything bro
 - **Stop after this step** and **Stop now** in the details of your open run, each confirmed first;
 - **Message the team lead**, in the details of your open run: a free-form message that arrives at the lead's next step;
 - **Message this agent**, in the details of an agent working now in your open run: it arrives at that agent's next step, and the agent's final report says what it did;
+- **History** (`/history`, linked from Your messages and decisions): every answer, message and stop you sent in your own runs, newest first, with the question each answer answered, its states and times, and what was done. Read-only;
 - **Your messages and decisions**, your answers, stops and messages, each with when it was sent, delivered, read and acted on;
 - the details of whatever you click, and an activity feed.
 

@@ -824,13 +824,55 @@ function nameRuns(runs: RunData[]): Map<string, string> {
   return out;
 }
 
-export function buildView(all: RunData[], opts: ViewOptions): View {
-  const dayOf = opts.dayOf ?? localDay;
-  const nowIso = opts.now.toISOString();
-  const today = dayOf(nowIso);
-  const names = nameRuns(all);
+/** One message or decision on the history page (dashboard/MESSAGES.md, "The history page"). */
+export interface HistoryItem {
+  id: string;
+  ts: string;
+  run_id: string;
+  run_name: string;
+  kind: "answer" | "message" | "stop";
+  /** "the team lead", or "the builder on “Add clamp”". */
+  to_name: string;
+  text: string;
+  /** For an answer: the question it answered. */
+  question: { summary: string; text: string } | null;
+  state: OwnerState;
+  times: Partial<Record<OwnerState, string>>;
+  acted_text: string;
+  problem: string;
+}
 
-  const infos: RunInfo[] = all.map((r) => {
+/** Everything you sent in your own runs, newest first: answers, messages and stops, nothing else. */
+export function buildHistory(all: RunData[]): HistoryItem[] {
+  return runInfos(all)
+    .filter((i) => !i.practice)
+    .flatMap((info) =>
+      decisionsOf(info).map((d): HistoryItem => {
+        const m = info.data.messages.find((x) => x.id === d.id);
+        const asked = m?.type === "reply" ? info.data.messages.find((x) => x.id === m.refers_to?.id) : undefined;
+        const str = (v: unknown) => (typeof v === "string" ? v : "");
+        return {
+          id: d.id,
+          ts: d.ts,
+          run_id: d.run_id,
+          run_name: d.run_name,
+          kind: m?.type === "reply" ? "answer" : m?.type === "stop_request" ? "stop" : "message",
+          to_name: d.to_name,
+          text: d.text,
+          question: m?.type === "reply" ? { summary: str(asked?.body.summary) || "a request that is no longer in the log", text: str(asked?.body.text) || str(asked?.body.what) } : null,
+          state: d.state,
+          times: d.times,
+          acted_text: d.acted_text,
+          problem: d.problem,
+        };
+      }),
+    )
+    .sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
+}
+
+function runInfos(all: RunData[]): RunInfo[] {
+  const names = nameRuns(all);
+  return all.map((r) => {
     const practice = (r.run.source || "interactive") === "eval";
     // Once you stop a run and it has ended, its open requests no longer need you.
     const pending = !isRunning(r) && ownerStop(r) ? [] : pendingRequests(r);
@@ -847,6 +889,13 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
       pending,
     };
   });
+}
+
+export function buildView(all: RunData[], opts: ViewOptions): View {
+  const dayOf = opts.dayOf ?? localDay;
+  const nowIso = opts.now.toISOString();
+  const today = dayOf(nowIso);
+  const infos = runInfos(all);
 
   const inSource = (i: RunInfo) => (opts.source === "eval" ? i.practice : !i.practice);
   const mine = infos.filter((i) => inSource(i) && !i.audit);

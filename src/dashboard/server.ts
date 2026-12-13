@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { buildGraph, SOURCES, type Graph, type Source } from "./graph.ts";
 import { loadRuns, type Locations } from "./load.ts";
-import { buildView, type View } from "./view.ts";
+import { buildHistory, buildView, type View } from "./view.ts";
 import { createTalkback, type Outcome, type TalkbackOptions } from "./talkback.ts";
 
 /** The only paths that take a POST (docs/dashboard-safety.md). */
@@ -33,6 +33,8 @@ const STATIC: Record<string, [file: string, type: string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/history": ["history.html", "text/html; charset=utf-8"],
+  "/history.js": ["history.js", "text/javascript; charset=utf-8"],
 };
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -163,6 +165,9 @@ export function startDashboard(opts: ServerOptions): Promise<Dashboard> {
     if (file) return send(res, 200, file[1], readFileSync(join(PUBLIC_DIR, file[0]), "utf8"));
 
     if (url.pathname === "/api/graph") return send(res, 200, "application/json", graphJson(build(parseSource(url.searchParams.get("source")))));
+
+    // The history page's data: read-only, your own runs only (dashboard/MESSAGES.md, "The history page").
+    if (url.pathname === "/api/history") return send(res, 200, "application/json", JSON.stringify(buildHistory(loadRuns(locations))));
 
     if (url.pathname === "/api/view") return send(res, 200, "application/json", view(parseSource(url.searchParams.get("source"))).json);
 

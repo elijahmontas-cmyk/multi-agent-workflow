@@ -773,3 +773,64 @@ test("message.sh: a team or hook event can't claim to be from the owner", { skip
   assert.deepEqual(log(dir), [], "nothing written");
   assert.equal(message(dir, "acted_on", { from: { role: "agent", agent_type: "implementer", agent_id: "b1" }, refers_to: { id: "m-20261213T150000Z-aaaaaa" }, body: { agent_id: "b1", via: "report", text: "done" } }).status, 0, "an agent's receipt still works");
 });
+
+// ---------- phase 4, PR 4: the history page ----------
+
+test("history: your answers, messages and stops across your runs, newest first, each with its question and states, nothing else", { skip }, async () => {
+  const { buildHistory } = await import("../src/dashboard/view.ts");
+  const dir = project();
+  // An earlier run of yours: its event log and message log stay in orchestration/ after the record moves on.
+  const EARLIER = "20261212T090000Z-bbbbbb";
+  writeFileSync(join(dir, "orchestration", "logs", `${EARLIER}.jsonl`), JSON.stringify({ ts: "2026-12-12T09:00:01Z", event: "SessionStart", agent_type: "orchestrator", agent_id: "", source: "interactive" }) + "\n");
+  mkdirSync(join(dir, "orchestration", "messages"), { recursive: true });
+  writeFileSync(
+    join(dir, "orchestration", "messages", `${EARLIER}.jsonl`),
+    JSON.stringify({ v: 1, id: "m-20261212T090100Z-cccccc", ts: "2026-12-12T09:01:00.000Z", run_id: EARLIER, type: "direction", from: { role: "owner" }, to: { role: "team" }, thread: "m-20261212T090100Z-cccccc", task_id: "", task_state: { status: "", attempts: 0, spec: "" }, refers_to: null, body: { text: "use cents" } }) + "\n",
+  );
+  const q = ask(dir);
+  message(dir, "notify", { body: { text: "the planner finished the plan", level: "info" } });
+  const answer = message(dir, "reply", { refers_to: { id: q, revision: 1, body_hash: log(dir).find((e) => e.id === q)?.body.body_hash }, task_state: { status: "in_progress", attempts: 1, spec: "READY" }, body: { decision: "approve" } }).id;
+  const msg = message(dir, "direction", { to: { role: "team" }, body: { text: "also handle negative amounts" } }).id;
+  message(dir, "delivered", { refers_to: { id: msg, revision: null, body_hash: "" }, body: { to_agent_id: "", via: "PostToolUse", pid: "" } });
+  message(dir, "read", { refers_to: { id: msg }, body: { agent_id: "" } });
+  message(dir, "acted_on", { refers_to: { id: msg }, body: { agent_id: "", text: "The builder added negative amounts, and the reviewer passed it." } });
+  const stop = message(dir, "stop_request", { body: { mode: "after_step", confirmed: true } }).id;
+
+  const h = buildHistory(loadRuns({ repo: dir, evalRuns: join(dir, "none") }));
+  assert.deepEqual(h.map((x) => [x.id, x.kind]), [[stop, "stop"], [msg, "message"], [answer, "answer"], ["m-20261212T090100Z-cccccc", "message"]], "newest first, across runs, nothing else");
+  const a = h.find((x) => x.id === answer);
+  assert.deepEqual(a?.question, { summary: "Cents or dollars?", text: "Is the amount whole cents?" });
+  assert.equal(a?.text, "You chose “Cents” for “Cents or dollars?”");
+  const m = h.find((x) => x.id === msg);
+  assert.deepEqual([m?.to_name, m?.state, Object.keys(m?.times ?? {}), m?.acted_text], ["the team lead", "acted_on", ["sent", "delivered", "read", "acted_on"], "The builder added negative amounts, and the reviewer passed it."]);
+  assert.equal(h.find((x) => x.id === "m-20261212T090100Z-cccccc")?.problem, "Not delivered: the run ended first");
+
+  const practice = project({ source: "eval" });
+  message(practice, "direction", { to: { role: "team" }, body: { text: "practice" } });
+  assert.deepEqual(buildHistory(loadRuns({ repo: practice, evalRuns: join(practice, "none") })), [], "practice runs are not listed");
+});
+
+test("history page: served read-only, its data only to this origin, and it can change nothing", { skip }, async () => {
+  const dir = project();
+  const id = message(dir, "direction", { to: { role: "team" }, body: { text: "<img src=x onerror=alert(1)>" } }).id;
+  const before = snapshot(dir);
+  const s = await serve(dir, { watchOnly: true });
+  try {
+    const page = await call(`${s.d.url}history`, { method: "GET" });
+    assert.equal(page.status, 200);
+    assert.match(page.body, /<script src="\/history\.js"><\/script>/);
+    assert.doesNotMatch(page.body, /dashboard-token/, "the history page carries no token");
+    const js = await call(`${s.d.url}history.js`, { method: "GET" });
+    assert.equal(js.status, 200);
+    assert.doesNotMatch(js.body, /innerHTML|insertAdjacentHTML|fetch\([^)]*method/, "text only, and no writes");
+    const data = await call(`${s.d.url}api/history`, { method: "GET", headers: { origin: s.origin } });
+    assert.equal(data.status, 200);
+    assert.deepEqual((JSON.parse(data.body) as { id: string; text: string }[]).map((x) => [x.id, x.text]), [[id, "You told the team lead: “<img src=x onerror=alert(1)>”."]]);
+    assert.equal((await call(`${s.d.url}api/history`, { method: "GET", headers: { origin: "http://evil.example" } })).status, 403);
+    assert.equal((await call(`${s.d.url}api/history`, { method: "POST", headers: { origin: s.origin } })).status, 405);
+    const after = snapshot(dir);
+    for (const [p, h] of before) assert.equal(after.get(p), h, p);
+  } finally {
+    await s.d.close();
+  }
+});
