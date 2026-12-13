@@ -226,6 +226,7 @@ test("write-scope lets each agent write only its own artifacts", { skip: !hasJq 
     ["reviewer", `${P}/orchestration/reviews/T1.json`],
     ["orchestrator", `${P}/orchestration/task-graph.json`],
     ["orchestrator", `${P}/orchestration/handoffs/T1.md`],
+    ["orchestrator", `${P}/orchestration/run.json`],
     ["implementer", `${W}/src/clamp.ts`, W],
     ["implementer", `${W}/orchestration/handoffs/T1.md`, W],
     ["implementer", `${W}/src/deep/x.ts`, `${W}/src`],
@@ -241,6 +242,8 @@ test("write-scope lets each agent write only its own artifacts", { skip: !hasJq 
     ["orchestrator", `${P}/orchestration/spec.md`],
     ["orchestrator", `${P}/orchestration/reviews/T1.json`],
     ["orchestrator", `${P}/orchestration/README.md`],
+    ["orchestrator", `${P}/orchestration/logs/run.jsonl`],
+    ["architect", `${P}/orchestration/run.json`],
     ["implementer", `${P}/src/clamp.ts`, P],
     ["implementer", `${P}/src/clamp.ts`, W],
     ["implementer", `${P}/.claude/worktrees/agent-2/src/a.ts`, W],
@@ -350,4 +353,154 @@ test("stop-gate ignores other agents", { skip: !hasJq && "jq is not installed" }
   const wt = worktree();
   assert.equal(stopGate("SubagentStop", "reviewer", wt).status, 0);
   assert.equal(stopGate("Stop", "Explore", wt).status, 0);
+});
+
+// run-record.sh and event-log.sh
+
+function project(): string {
+  const dir = mkdtempSync(join(tmpdir(), "wf-run-"));
+  mkdirSync(join(dir, "orchestration"));
+  return dir;
+}
+
+function record(dir: string, args: string[], input = ""): Run {
+  const r = spawnSync("bash", [join(hooksDir, "run-record.sh"), ...args], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+const runOf = (dir: string) => JSON.parse(readFileSync(join(dir, "orchestration", "run.json"), "utf8")) as Record<string, string>;
+
+test("run-record starts a run, resumes it, refuses a second one and ends it", { skip: !hasJq && "jq is not installed" }, () => {
+  const dir = project();
+  const a = record(dir, ["start", "--source", "eval", "--project", "subscriber-website", "--goal", "Add clamp."]);
+  assert.equal(a.status, 0, a.stderr);
+  const id = a.stdout.trim();
+  assert.match(id, /^\d{8}T\d{6}Z-[0-9a-f]{6}$/);
+  assert.deepEqual({ ...runOf(dir), started_at: "" }, { run_id: id, project: "subscriber-website", goal: "Add clamp.", source: "eval", started_at: "", ended_at: "" });
+
+  assert.equal(record(dir, ["start", "--source", "eval", "--project", "subscriber-website"]).stdout.trim(), id, "the open run is resumed");
+  const other = record(dir, ["start", "--source", "interactive", "--project", "audit"]);
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /is still open/);
+  assert.equal(runOf(dir).run_id, id, "a refused start leaves run.json alone");
+
+  assert.equal(record(dir, ["end"]).status, 0);
+  assert.match(runOf(dir).ended_at, /^\d{4}-\d\d-\d\dT/);
+  const next = record(dir, ["start", "--source", "interactive", "--project", "audit"]);
+  assert.equal(next.status, 0, next.stderr);
+  assert.notEqual(next.stdout.trim(), id, "after the run ends, start opens a new one");
+});
+
+test("run-record rejects an unknown project or source", { skip: !hasJq && "jq is not installed" }, () => {
+  const dir = project();
+  assert.equal(record(dir, ["start", "--source", "eval", "--project", "marketing"]).status, 1);
+  assert.equal(record(dir, ["start", "--source", "cloud", "--project", "audit"]).status, 1);
+  assert.ok(!existsSync(join(dir, "orchestration", "run.json")));
+});
+
+test("run-record as a hook opens and ends the orchestrator's run, keeps an open one, and never blocks", { skip: !hasJq && "jq is not installed" }, () => {
+  const dir = project();
+  const hook = (event: string, agentType?: string) =>
+    record(dir, ["--hook"], JSON.stringify({ hook_event_name: event, agent_type: agentType, cwd: dir }));
+
+  assert.equal(hook("SessionStart").status, 0);
+  assert.equal(hook("SessionStart", "implementer").status, 0);
+  assert.ok(!existsSync(join(dir, "orchestration", "run.json")), "only the orchestrator's session opens a run");
+
+  assert.equal(hook("SessionStart", "orchestrator").status, 0);
+  const opened = runOf(dir);
+  assert.equal(opened.source, "interactive");
+  assert.equal(opened.project, "", "the orchestrator sets the project");
+  assert.equal(hook("SessionStart", "orchestrator").status, 0);
+  assert.equal(runOf(dir).run_id, opened.run_id, "a resumed session keeps its run");
+  assert.equal(hook("SessionEnd", "orchestrator").status, 0);
+  assert.notEqual(runOf(dir).ended_at, "");
+
+  const evalDir = project();
+  record(evalDir, ["start", "--source", "eval", "--project", "subscriber-website"]);
+  const before = runOf(evalDir).run_id;
+  assert.equal(record(evalDir, ["--hook"], JSON.stringify({ hook_event_name: "SessionStart", agent_type: "orchestrator", cwd: evalDir })).status, 0);
+  assert.equal(runOf(evalDir).run_id, before, "the eval run that evals/run.sh opened is kept");
+  assert.equal(runOf(evalDir).source, "eval");
+});
+
+function logEvent(dir: string, event: Record<string, unknown>): Run {
+  const input = JSON.stringify({ session_id: "s1", cwd: dir, ...event });
+  const r = spawnSync("bash", [join(hooksDir, "event-log.sh")], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+const logLines = (dir: string, name: string) =>
+  readFileSync(join(dir, "orchestration", "logs", `${name}.jsonl`), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, string>);
+
+function graphFile(dir: string, tasks: Record<string, unknown>[]): void {
+  writeFileSync(join(dir, "orchestration", "task-graph.json"), JSON.stringify({ schema: {}, tasks }));
+}
+
+test("event-log writes one line per event to the open run's log, and to no-run.jsonl without one", { skip: !hasJq && "jq is not installed" }, () => {
+  const dir = project();
+  assert.equal(logEvent(dir, { hook_event_name: "SessionStart", source: "startup" }).status, 0);
+  assert.deepEqual(logLines(dir, "no-run").map((l) => [l.event, l.run_id, l.detail]), [["SessionStart", "", "startup"]]);
+
+  const id = record(dir, ["start", "--source", "interactive", "--project", "content-marketing"]).stdout.trim();
+  logEvent(dir, { hook_event_name: "PreToolUse", agent_type: "orchestrator", tool_name: "Bash", tool_use_id: "toolu_1", tool_input: { command: "git status" } });
+  logEvent(dir, { hook_event_name: "PreToolUse", agent_type: "orchestrator", tool_name: "Write", tool_input: { file_path: "/p/orchestration/task-graph.json", content: "SECRET-CONTENT" } });
+  logEvent(dir, { hook_event_name: "Notification", message: "Claude needs your permission to use Bash" });
+  const lines = logLines(dir, id);
+  assert.deepEqual(Object.keys(lines[0]), ["ts", "run_id", "project", "source", "event", "session_id", "agent_id", "agent_type", "task_id", "tool_name", "tool_use_id", "detail", "cwd"]);
+  assert.deepEqual(lines.map((l) => [l.event, l.run_id, l.project, l.source, l.tool_name, l.detail]), [
+    ["PreToolUse", id, "content-marketing", "interactive", "Bash", "git status"],
+    ["PreToolUse", id, "content-marketing", "interactive", "Write", "/p/orchestration/task-graph.json"],
+    ["Notification", id, "content-marketing", "interactive", "", "Claude needs your permission to use Bash"],
+  ]);
+  assert.match(lines[0].ts, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+  assert.equal(lines[0].tool_use_id, "toolu_1");
+  assert.ok(!readFileSync(join(dir, "orchestration", "logs", `${id}.jsonl`), "utf8").includes("SECRET-CONTENT"), "file contents are never logged");
+
+  record(dir, ["end"]);
+  logEvent(dir, { hook_event_name: "Stop" });
+  assert.equal(logLines(dir, "no-run").at(-1)?.event, "Stop", "after the run ends, events go to no-run.jsonl");
+});
+
+test("event-log links an implementer to its task when its handoff appears, and tags events with the task", { skip: !hasJq && "jq is not installed" }, () => {
+  const dir = project();
+  const id = record(dir, ["start", "--source", "eval", "--project", "subscriber-website"]).stdout.trim();
+  seedGraph(dir);
+  const wt = join(dir, ".claude", "worktrees", "agent-a1");
+  mkdirSync(join(wt, "orchestration", "handoffs"), { recursive: true });
+  spawnSync("git", ["init", "-q", "-b", "worktree-agent-a1", wt]);
+  const impl = { agent_id: "a1", agent_type: "implementer", cwd: wt };
+
+  logEvent(dir, { hook_event_name: "PreToolUse", agent_type: "orchestrator", tool_name: "Agent", tool_input: { subagent_type: "implementer", description: "T1: Add clamp", prompt: "..." } });
+  logEvent(dir, { hook_event_name: "SubagentStart", ...impl });
+  const graph = () => JSON.parse(readFileSync(join(dir, "orchestration", "task-graph.json"), "utf8")).tasks as Record<string, string>[];
+  assert.equal(graph()[0].agent_id, "", "no handoff yet, so no link");
+
+  writeFileSync(join(wt, "orchestration", "handoffs", "T1.md"), "# Handoff\n");
+  logEvent(dir, { hook_event_name: "PreToolUse", ...impl, cwd: join(wt, "src"), tool_name: "Read", tool_input: { file_path: join(wt, "src", "a.ts") } });
+  assert.deepEqual([graph()[0].agent_id, graph()[0].worktree_path, graph()[0].branch], ["a1", wt, "worktree-agent-a1"]);
+  assert.equal(graph()[1].agent_id, "", "only the implementer's own task changes");
+
+  logEvent(dir, { hook_event_name: "SubagentStart", agent_id: "r1", agent_type: "reviewer" });
+  assert.deepEqual(logLines(dir, id).map((l) => [l.event, l.agent_id, l.task_id, l.detail]), [
+    ["PreToolUse", "", "T1", "implementer: T1: Add clamp"],
+    ["SubagentStart", "a1", "", ""],
+    ["PreToolUse", "a1", "T1", join(wt, "src", "a.ts")],
+    ["SubagentStart", "r1", "T2", ""],
+  ]);
+
+  function seedGraph(d: string): void {
+    graphFile(d, [
+      { task_id: "T1", agent_id: "", status: "in_progress", branch: "", worktree_path: "", attempts: 1 },
+      { task_id: "T2", agent_id: "", status: "review", branch: "b2", worktree_path: "/w2", attempts: 1 },
+    ]);
+  }
+});
+
+test("event-log never fails the event, even on bad input", { skip: !hasJq && "jq is not installed" }, () => {
+  const dir = project();
+  const r = spawnSync("bash", [join(hooksDir, "event-log.sh")], { input: "not json", encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+  assert.equal(r.status, 0);
+  writeFileSync(join(dir, "orchestration", "task-graph.json"), "{broken");
+  assert.equal(logEvent(dir, { hook_event_name: "PreToolUse", agent_id: "a1", agent_type: "implementer", tool_name: "Bash", tool_input: { command: "ls" } }).status, 0);
 });

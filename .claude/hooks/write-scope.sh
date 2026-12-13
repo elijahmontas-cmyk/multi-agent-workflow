@@ -4,7 +4,8 @@
 #
 #   architect     orchestration/spec.md
 #   reviewer      orchestration/reviews/<id>.json
-#   orchestrator  orchestration/task-graph.json and orchestration/handoffs/<id>.md
+#   orchestrator  orchestration/task-graph.json, orchestration/run.json (its project and goal)
+#                 and orchestration/handoffs/<id>.md
 #   implementer   files inside its own worktree (.claude/worktrees/<name>/), except the workflow's
 #                 rules and records there: CLAUDE.md, .claude/, orchestration/ other than handoffs/
 #
@@ -98,10 +99,10 @@ case "$agent" in
     block "It writes only its review, $o/reviews/<task_id>.json."
     ;;
   orchestrator)
-    [[ "$path" == "$o/task-graph.json" ]] && exit 0
+    [[ "$path" == "$o/task-graph.json" || "$path" == "$o/run.json" ]] && exit 0
     rest="${path#"$o/handoffs/"}"
     [[ "$rest" != "$path" && "$rest" != */* && "$rest" == *.md ]] && exit 0
-    block "It writes only $o/task-graph.json and $o/handoffs/<task_id>.md. Only the architect writes spec.md, and only the reviewer writes reviews."
+    block "It writes only $o/task-graph.json, $o/run.json and $o/handoffs/<task_id>.md. Only the architect writes spec.md, and only the reviewer writes reviews."
     ;;
   implementer)
     wt="$project/.claude/worktrees/"

@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkFinal } from "../src/final.ts";
-import { graphTask, READY_SPEC, review } from "./helpers.ts";
+import { graphTask, READY_SPEC, review, run } from "./helpers.ts";
 
 const O = "orchestration";
 
@@ -42,6 +42,7 @@ function repo(branchFiles: Record<string, string>, baseFiles: Record<string, str
 
 function finish(root: string, head: string, task: Record<string, unknown> = {}, rev: Record<string, unknown> = {}): void {
   const worktree = mkdtempSync(join(tmpdir(), "wf-wt-"));
+  write(root, `${O}/run.json`, run());
   write(root, `${O}/spec.md`, READY_SPEC);
   write(root, `${O}/handoffs/T1.md`, "# Handoff: T1\n");
   write(root, `${O}/reviews/T1.json`, review({ commit: head.slice(0, 7), ...rev }));
@@ -70,6 +71,17 @@ test("a finished run whose branch matches its review passes", () => {
   const { root, head } = repo({ "src/slugify.ts": "export const s = 1;\n", "test/slugify.test.ts": "assert.ok(true);\n" });
   finish(root, head);
   assert.deepEqual(messages(root), []);
+});
+
+test("the final gate needs run.json, with the run's project and goal", () => {
+  const { root, head } = repo({ "src/slugify.ts": "export const s = 1;\n" });
+  finish(root, head);
+  write(root, `${O}/run.json`, run({ project: "", goal: "", source: "interactive" }));
+  const msgs = messages(root);
+  assert.ok(msgs.some((m) => m.includes("project is not set")), msgs.join("; "));
+  assert.ok(msgs.some((m) => m.includes("goal is not set")), msgs.join("; "));
+  unlinkSync(join(root, O, "run.json"));
+  assert.ok(messages(root).some((m) => m.includes("missing: every run is recorded in run.json")));
 });
 
 test("a branch head that isn't the reviewed commit fails", () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { checkWorkflow } from "../src/workflow.ts";
-import { graphTask, makeRepo, READY_SPEC, review } from "./helpers.ts";
+import { graphTask, makeRepo, READY_SPEC, review, run } from "./helpers.ts";
 
 const O = "orchestration";
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -35,6 +35,16 @@ test("a finished run passes", () => {
   assert.equal(report.specStatus, "READY");
   assert.equal(report.taskCount, 1);
   assert.equal(report.reviewCount, 1);
+});
+
+test("run.json is checked when it exists, and may be missing outside --final", () => {
+  const graph = { schema: {}, tasks: [] };
+  assert.deepEqual(messages(makeRepo({ [`${O}/task-graph.json`]: graph })), []);
+  assert.deepEqual(messages(makeRepo({ [`${O}/task-graph.json`]: graph, [`${O}/run.json`]: run({ project: "", goal: "" }) })), []);
+  const bad = messages(makeRepo({ [`${O}/task-graph.json`]: graph, [`${O}/run.json`]: run({ source: "cloud" }) }));
+  assert.ok(bad.some((m) => m.startsWith(`${O}/run.json: source must be one of`)), bad.join("; "));
+  const broken = messages(makeRepo({ [`${O}/task-graph.json`]: graph, [`${O}/run.json`]: "{" }));
+  assert.ok(broken.some((m) => m.startsWith(`${O}/run.json: not valid JSON`)), broken.join("; "));
 });
 
 test("a missing task graph is reported", () => {

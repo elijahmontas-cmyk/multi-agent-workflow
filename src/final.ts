@@ -3,7 +3,7 @@
 // diff stays inside owned_files, no test assertion was removed and no test was skipped, the
 // worktree holds no uncommitted changes (so edits made by shell commands can't slip past), and
 // verify.sh passes in the task's worktree. It also requires every task to be finished
-// (completed or blocked).
+// (completed or blocked), and run.json to name the run's project and goal.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -66,7 +66,7 @@ function heldBack(tasks: readonly GraphTask[]): Set<string> {
 }
 
 export function checkFinal(root: string, opts: FinalOptions = {}): WorkflowReport {
-  const report = checkWorkflow(root);
+  const report = checkWorkflow(root, true);
   const issues: Issue[] = [...report.issues];
   const graphFile = `${ORCHESTRATION_DIR}/task-graph.json`;
   const graphPath = join(root, graphFile);

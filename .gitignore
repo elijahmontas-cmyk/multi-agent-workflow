@@ -3,3 +3,6 @@
 node_modules/
 evals/runs/
 audit/reports/work/
+# The current run's record and the event logs (.claude/hooks/run-record.sh, event-log.sh)
+orchestration/run.json
+orchestration/logs/

@@ -8,9 +8,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
+interface Hook {
+  type: string;
+  command: string;
+  async?: boolean;
+}
 const settings = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8")) as {
   permissions: { allow: string[]; deny: string[] };
+  hooks: Record<string, { matcher?: string; hooks: Hook[] }[]>;
 };
+const commandsOn = (event: string): Hook[] => (settings.hooks[event] ?? []).flatMap((m) => m.hooks);
 
 function bashRule(rule: string): RegExp | null {
   const m = /^Bash\((.*)\)$/.exec(rule);
@@ -52,4 +59,27 @@ test("orchestration/README.md records why merging is denied", () => {
   const line = readme.split("\n").find((l) => l.includes("Bash(gh pr merge *)")) ?? "";
   assert.ok(line, "README doesn't mention the gh pr merge deny rule");
   assert.match(line, /owner merges/i);
+});
+
+test("the event log runs in the background on every event a run produces", () => {
+  const events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied",
+    "Notification", "SubagentStart", "SubagentStop", "Stop", "StopFailure", "PreCompact", "SessionEnd"];
+  for (const event of events) {
+    const log = commandsOn(event).filter((h) => h.command.endsWith("/.claude/hooks/event-log.sh"));
+    assert.equal(log.length, 1, `${event}: event-log.sh registered ${log.length} times`);
+    assert.equal(log[0].async, true, `${event}: event-log.sh must be async, so it never slows or blocks a run`);
+  }
+  for (const event of ["PreToolUse", "PostToolUse"]) {
+    const entry = settings.hooks[event].find((m) => m.hooks.some((h) => h.command.endsWith("event-log.sh")));
+    assert.equal(entry?.matcher, "*", `${event}: event-log.sh must match every tool`);
+  }
+});
+
+test("the run is opened and ended by a synchronous hook at session start and end", () => {
+  for (const event of ["SessionStart", "SessionEnd"]) {
+    const rec = commandsOn(event).filter((h) => h.command.endsWith("/.claude/hooks/run-record.sh --hook"));
+    assert.equal(rec.length, 1, event);
+    assert.notEqual(rec[0].async, true, `${event}: run.json must exist before the session's first tool call`);
+  }
+  assert.ok(settings.permissions.allow.includes("Bash(.claude/hooks/run-record.sh *)"));
 });

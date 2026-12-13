@@ -3,9 +3,10 @@
 A fixed set of goals with acceptance tests a person wrote, run through the whole workflow, so a change to an agent file can be compared with the version before it.
 
 - `tasks/<name>/goal.txt`: the goal, as you'd pass it to the orchestrator.
+- `tasks/<name>/project.txt`: the project the run is recorded under in `run.json` (`subscriber-website` or `content-marketing`).
 - `tasks/<name>/accept.test.ts`: the person-written check of the result. The team never sees it.
-- `run.sh <task> [label]`: runs one task headless, grades it, appends one line to `results.jsonl` and moves the run's artifacts to `runs/` (gitignored).
-- `results.jsonl`: one line per run (date, task, label, repo version, pass, gate, accept, turns, cost, models). Commit it, so results are kept with the change they measured.
+- `run.sh <task> [label]`: runs one task headless as a run with `source: "eval"`, grades it, appends one line to `results.jsonl` and moves the run's artifacts, its `run.json` and event log included, to `runs/` (gitignored).
+- `results.jsonl`: one line per run (date, task, label, repo version, run_id and project from lines of 2026-12-13 on, pass, gate, accept, turns, cost, models). Commit it, so results are kept with the change they measured.
   Lines written before the is_error fix (2026-12-12) have an unreliable `pass` field: `pass` was false for every run, even successful ones. Read `gate`, `accept` and the run's `stream.jsonl` instead.
 
 A run passes when `check-workflow --final` passes after it, the acceptance test passes against every completed task's worktree, and the run didn't end in an error.

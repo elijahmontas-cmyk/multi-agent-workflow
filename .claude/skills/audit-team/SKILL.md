@@ -8,6 +8,16 @@ disable-model-invocation: true
 
 Judge every check in `audit/STANDARD.md` again, then report only what changed since the last audit. The first full audit is `audit/02-findings.md`; follow its method.
 
+## 0. Open the run
+
+This work belongs to the audit lane, not to a product. Record it as its own run, so the event log keeps its events apart:
+
+```
+.claude/hooks/run-record.sh start --source interactive --project audit --goal "/audit-team"
+```
+
+If it says another run is still open, stop and ask the owner whether to end that run first. Don't end it yourself.
+
 ## 1. Baseline
 
 - The baseline is the newest `audit/reports/*-scorecard.json`.
@@ -83,6 +93,7 @@ Then apply its answers:
 - Commit the report and the scorecard on a new `claude/audit-<date>` branch cut from the up-to-date default branch, and open a ready-for-review pull request.
 - Do not change any other file.
 - Never merge.
+- End the run: `.claude/hooks/run-record.sh end`.
 - Reply with:
   - the count of new failures and fixed items
   - the report path
