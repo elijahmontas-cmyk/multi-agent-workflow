@@ -69,6 +69,7 @@ The built-in task list is the source of truth. It has three states: pending, in 
 `.claude/settings.json` also has these:
 
 - `"Bash(git add *)"` and `"Bash(git commit *)"` in `permissions.allow`. Implementers commit on their worktree branch so the reviewer can run `git diff <base>...<branch>`. Push stays denied.
+- `"Bash(gh pr merge *)"`, `"Bash(gh * pr merge *)"` and `"Bash(gh api *merge*)"` in `permissions.deny`, next to `git push`: the owner merges. Agent sessions act on GitHub with the owner's account, and the ruleset on main requires no approval, so an agent's merge would look like the owner's and nothing else would stop it (audit check 8.1). `gh api *merge*` covers the REST merge endpoint and the GraphQL `mergePullRequest` mutation; it also refuses read-only API calls whose text holds "merge", so read merge history with `git log`. Like every Bash rule, these match the command text, so they block the direct routes, not a script or `sh -c` that merges.
 - `"Bash(.claude/hooks/verify.sh *)"` in `permissions.allow`, so implementers and the reviewer can run verify.sh without a prompt, which headless runs need. Call it exactly as `.claude/hooks/verify.sh`.
 - A `PreToolUse` hook on `Bash` that runs `reviewer-bash-guard.sh --if-reviewer`. It checks only calls whose `agent_type` is `reviewer` and lets every other agent through. It covers the reviewer as a teammate, since the docs don't say frontmatter hooks apply to teammates. When the reviewer runs as a subagent, its frontmatter hook runs the same guard too.
 

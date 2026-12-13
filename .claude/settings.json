@@ -19,6 +19,9 @@
     "deny": [
       "Bash(rm -rf *)",
       "Bash(git push *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh * pr merge *)",
+      "Bash(gh api *merge*)",
       "Bash(git reset --hard *)",
       "Bash(curl *)",
       "Bash(wget *)",
