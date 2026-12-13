@@ -39,6 +39,15 @@ esac
 if (( $# >= 2 )); then input="$2"; else input="$(cat)"; fi
 jq -e 'type == "object"' >/dev/null 2>&1 <<<"$input" || die "standard input must be a JSON object"
 
+# Nobody but the owner's side writes as the owner: a team or hook event can't claim to be from the
+# owner (or the hook), whatever its "from" says.
+claimed="$(jq -r '.from.role // empty' <<<"$input")"
+case "$side:$claimed" in
+  *:) ;;
+  team:team | team:agent | owner:owner | hook:hook) ;;
+  *) die "a $type event can't be from \"$claimed\"" ;;
+esac
+
 project="${CLAUDE_PROJECT_DIR:-$PWD}"
 o="$project/orchestration"
 run_id="$(jq -r '.run_id // empty' <<<"$input")"
