@@ -1,0 +1,8 @@
+{
+  "run_id": "20261213T045707Z-2e7f19",
+  "project": "subscriber-website",
+  "goal": "add two pure string helpers with node:test tests, as two parallel tasks: slugify(s: string): string in src/text/slugify.ts (lowercase, trim, runs of non-alphanumeric characters become one hyphen, no leading or trailing hyphen) with tests in test/slugify.test.ts; and truncate(s: string, max: number): string in src/text/truncate.ts (returns s unchanged if s.length <= max, otherwise the first max - 1 characters plus \"…\"; throws a RangeError if max < 1) with tests in test/truncate.test.ts.",
+  "source": "eval",
+  "started_at": "2026-12-13T04:57:07Z",
+  "ended_at": "2026-12-13T05:55:10Z"
+}

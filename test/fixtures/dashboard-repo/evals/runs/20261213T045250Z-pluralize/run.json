@@ -1,0 +1,8 @@
+{
+  "run_id": "20261213T045252Z-06fd93",
+  "project": "subscriber-website",
+  "goal": "add a pure function pluralize(word: string, count: number): string in src/text/pluralize.ts with node:test tests in test/pluralize.test.ts. It returns word when count is 1 or -1, and otherwise the English plural: words ending in s, x, z, ch or sh add \"es\"; words ending in a consonant plus y change y to \"ies\"; all others add \"s\". It throws a RangeError when count is not a finite integer. Keep it to a single task.",
+  "source": "eval",
+  "started_at": "2026-12-13T04:52:52Z",
+  "ended_at": "2026-12-13T04:56:54Z"
+}

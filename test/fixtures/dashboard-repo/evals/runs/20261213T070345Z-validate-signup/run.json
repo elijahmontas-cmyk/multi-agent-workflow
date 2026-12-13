@@ -1,0 +1,8 @@
+{
+  "run_id": "20261213T070348Z-7b680d",
+  "project": "subscriber-website",
+  "goal": "add a pure function validateSignup(input) in src/subscriber/validateSignup.ts for the subscriber signup form, with node:test tests in test/validateSignup.test.ts. input has email, phone and zip (all strings). It returns { ok: true, value } with trimmed values, or { ok: false, errors } where errors maps each bad field to a short message. A valid email has one @ and a dot after it, phone is 10 US digits after removing spaces, dashes, dots and parentheses, and zip is 5 digits or 5+4 with a dash. It must never log or include the input values in error messages. Keep it to a single task.",
+  "source": "eval",
+  "started_at": "2026-12-13T07:03:48Z",
+  "ended_at": "2026-12-13T09:57:20Z"
+}
