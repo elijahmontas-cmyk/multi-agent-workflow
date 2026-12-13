@@ -280,6 +280,11 @@ function failureReason(failures: LogEvent[]): string {
   return `the ${who} hit an error and stopped${times}${last.detail ? ` (${cut(last.detail, 100)})` : ""}`;
 }
 
+/** The owner's first stop request for this run, if any. */
+function ownerStop(r: RunData): MessageEvent | undefined {
+  return r.messages.find((m) => m.type === "stop_request" && m.from_role === "owner");
+}
+
 function classify(r: RunData, practice: boolean, pending: MessageEvent[]): { status: Status; reason: string; broken: boolean } {
   const g = runStatus(r);
   const blocked = r.tasks.filter((t) => t.status === "blocked");
@@ -290,6 +295,13 @@ function classify(r: RunData, practice: boolean, pending: MessageEvent[]): { sta
     if (failure) return { status: "failed", reason: failure, broken: true };
     if (pending.length > 0 && !practice) return { status: "needs_you", reason: `${plural(pending.length, "question")} waiting for you`, broken: false };
     return { status: "working", reason: "working now", broken: false };
+  }
+  // You stopped it: an ended run you stopped is Stopped, not broken, and asks nothing of you.
+  const stop = ownerStop(r);
+  if (stop && g !== "passed") {
+    const done = r.tasks.filter((t) => t.status === "completed").length;
+    const where = r.tasks.length ? `, with ${done} of ${plural(r.tasks.length, "task")} done` : "";
+    return { status: "stopped", reason: `${stop.body.mode === "now" ? "you stopped it now" : "you stopped it after a step"}${where}`, broken: false };
   }
   if (asking) {
     const n = plural(r.plan.questions.length, "question");
@@ -758,7 +770,8 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
 
   const infos: RunInfo[] = all.map((r) => {
     const practice = (r.run.source || "interactive") === "eval";
-    const pending = pendingRequests(r);
+    // Once you stop a run and it has ended, its open requests no longer need you.
+    const pending = !isRunning(r) && ownerStop(r) ? [] : pendingRequests(r);
     const c = classify(r, practice, pending);
     return {
       data: r,

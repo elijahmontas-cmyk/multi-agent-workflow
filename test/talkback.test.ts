@@ -433,3 +433,23 @@ test("Your decisions: an approved question names the choice, with one end mark",
   const v = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") });
   assert.equal(v.decisions[0].text, "You chose “Cents” for “Cents or dollars?”");
 });
+
+test("a run you stopped shows as Stopped, not broken, and its open questions no longer need you", { skip }, async () => {
+  const { buildView } = await import("../src/dashboard/view.ts");
+  for (const mode of ["now", "after_step"]) {
+    const dir = project({ ended: "2026-12-13T15:20:00Z" });
+    ask(dir);
+    // The run was open when the stop came; it ended afterwards.
+    const rj = join(dir, "orchestration", "run.json");
+    const run = JSON.parse(readFileSync(rj, "utf8")) as Record<string, unknown>;
+    writeFileSync(rj, JSON.stringify({ ...run, ended_at: "" }));
+    message(dir, "stop_request", { body: { mode, confirmed: true } });
+    writeFileSync(rj, JSON.stringify(run));
+    const v = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:30:00Z") });
+    assert.equal(v.runs[0].status, "stopped", mode);
+    assert.match(v.runs[0].reason, mode === "now" ? /^you stopped it now, with 0 of 1 task done$/ : /^you stopped it after a step/);
+    assert.deepEqual(v.inbox, [], `${mode}: nothing needs you`);
+    assert.equal(v.summary.broken.line, "Nothing is broken.", `${mode}: nothing is broken`);
+    assert.deepEqual(v.alerts, [], `${mode}: no alert`);
+  }
+});
