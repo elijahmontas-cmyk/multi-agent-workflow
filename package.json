@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
-    "check-workflow": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli.ts"
+    "check-workflow": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli.ts",
+    "dashboard": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/dashboard/cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

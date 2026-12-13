@@ -1,0 +1,41 @@
+{
+  "schema": {
+    "task_id": "T1",
+    "agent_id": "a5ab2f7662503eaf3",
+    "title": "Short imperative title",
+    "assigned_agent": "implementer",
+    "status": "pending | in_progress | blocked | review | completed",
+    "depends_on": [
+      "T0"
+    ],
+    "owned_files": [
+      "src/example.ts",
+      "tests/example.test.ts"
+    ],
+    "artifact_path": "orchestration/handoffs/T1.md",
+    "branch": "",
+    "worktree_path": "",
+    "attempts": 0,
+    "last_review": "orchestration/reviews/T1.json"
+  },
+  "tasks": [
+    {
+      "task_id": "T1",
+      "agent_id": "aa7db2d4ce1b612a2",
+      "title": "Add clamp, re-export it from the index, and test it",
+      "assigned_agent": "implementer",
+      "status": "completed",
+      "depends_on": [],
+      "owned_files": [
+        "src/clamp.ts",
+        "src/index.ts",
+        "test/clamp.test.ts"
+      ],
+      "artifact_path": "orchestration/handoffs/T1.md",
+      "branch": "worktree-agent-aa7db2d4ce1b612a2",
+      "worktree_path": "<copy>/.claude/worktrees/agent-aa7db2d4ce1b612a2",
+      "attempts": 1,
+      "last_review": "orchestration/reviews/T1.json"
+    }
+  ]
+}

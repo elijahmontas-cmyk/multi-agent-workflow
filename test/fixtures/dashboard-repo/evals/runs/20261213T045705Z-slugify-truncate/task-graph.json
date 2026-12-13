@@ -1,0 +1,57 @@
+{
+  "schema": {
+    "task_id": "T1",
+    "agent_id": "a5ab2f7662503eaf3",
+    "title": "Short imperative title",
+    "assigned_agent": "implementer",
+    "status": "pending | in_progress | blocked | review | completed",
+    "depends_on": [
+      "T0"
+    ],
+    "owned_files": [
+      "src/example.ts",
+      "tests/example.test.ts"
+    ],
+    "artifact_path": "orchestration/handoffs/T1.md",
+    "branch": "",
+    "worktree_path": "",
+    "attempts": 0,
+    "last_review": "orchestration/reviews/T1.json"
+  },
+  "tasks": [
+    {
+      "task_id": "T1",
+      "agent_id": "aa6558d8f1fb24bc7",
+      "title": "Add slugify helper and node:test tests",
+      "assigned_agent": "implementer",
+      "status": "completed",
+      "depends_on": [],
+      "owned_files": [
+        "src/text/slugify.ts",
+        "test/slugify.test.ts"
+      ],
+      "artifact_path": "orchestration/handoffs/T1.md",
+      "branch": "worktree-agent-aa6558d8f1fb24bc7",
+      "worktree_path": "<copy>/.claude/worktrees/agent-aa6558d8f1fb24bc7",
+      "attempts": 1,
+      "last_review": "orchestration/reviews/T1.json"
+    },
+    {
+      "task_id": "T2",
+      "agent_id": "a2a3c4f57672a9e5d",
+      "title": "Add truncate helper and node:test tests",
+      "assigned_agent": "implementer",
+      "status": "completed",
+      "depends_on": [],
+      "owned_files": [
+        "src/text/truncate.ts",
+        "test/truncate.test.ts"
+      ],
+      "artifact_path": "orchestration/handoffs/T2.md",
+      "branch": "worktree-agent-a2a3c4f57672a9e5d",
+      "worktree_path": "<copy>/.claude/worktrees/agent-a2a3c4f57672a9e5d",
+      "attempts": 1,
+      "last_review": "orchestration/reviews/T2.json"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent team: live</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Agent team</h1>
+      <fieldset id="source">
+        <legend>Runs</legend>
+        <label><input type="radio" name="source" value="interactive" /> Interactive</label>
+        <label><input type="radio" name="source" value="eval" /> Eval</label>
+      </fieldset>
+      <ul id="legend" aria-label="Status colors"></ul>
+      <p id="conn" class="conn">connecting…</p>
+    </header>
+    <main>
+      <section id="graph-wrap" aria-label="Run graph">
+        <div id="lanes"></div>
+      </section>
+      <aside id="details" aria-live="polite">
+        <p class="hint">Click a node to see its details.</p>
+      </aside>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

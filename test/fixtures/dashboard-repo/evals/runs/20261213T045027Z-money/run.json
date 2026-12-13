@@ -1,0 +1,8 @@
+{
+  "run_id": "20261213T045029Z-a00da0",
+  "project": "subscriber-website",
+  "goal": "add a function formatMoney for the subscriber dashboard in src/format/money.ts with tests in test/money.test.ts.",
+  "source": "eval",
+  "started_at": "2026-12-13T04:50:29Z",
+  "ended_at": "2026-12-13T04:52:49Z"
+}
