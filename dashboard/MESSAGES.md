@@ -41,8 +41,8 @@ Every message between the owner and the agent team, in both directions, is one e
 | Type | From → to | Body | Owner sees |
 |---|---|---|---|
 | `notify` | team → owner | `{"text","level":"info"\|"broken"}` | A line in Activity. `broken` also raises the Broken alert. |
-| `question` | team → owner | `{"revision","body_hash","summary","text","options":[{"label","effect"}],"default","why","what_changes","undo"}` | An item in **Needs you** |
-| `review_request` | team → owner | `{"revision","body_hash","summary","what","why","what_changes","undo"}` | An item in **Needs you**, asking for approval |
+| `question` | team → owner | `{"revision","body_hash","summary","text","options":[{"label","effect"}],"default","action","risk","why","what_changes","undo"}` | An item in **Needs you** |
+| `review_request` | team → owner | `{"revision","body_hash","summary","what","action","risk","why","what_changes","undo"}` | An item in **Needs you**, asking for approval |
 | `reply` | owner → team | `{"decision":"approve"\|"edit"\|"reply"\|"decline","text","edited"}` | Their decision, timestamped, in the item and in History |
 | `direction` | owner → team or one agent | `{"text"}` | Their free-form message (phase 4) |
 | `stop_request` | owner → team | `{"mode":"after_step"\|"now","confirmed":true}` | Their stop, then its result |
@@ -50,6 +50,7 @@ Every message between the owner and the agent team, in both directions, is one e
 | `read` | agent → owner | `{"agent_id"}` | "Read" on the message |
 | `acted_on` | agent → owner | `{"agent_id","text"}` | "Acted on: …" on the message |
 
+- A `question` or `review_request` names its `action`: one of `read`, `change_code`, `delete`, `push`, `spend`. The action sets the risk badge by a fixed rule (`docs/dashboard-standards.md`, "Risk badges"): read is low, change_code is medium, the rest are high, and a missing or unknown action counts as high. `risk` is optional (`low`, `medium` or `high`): an agent may set it to raise the level, and the page ignores it when it is lower than the rule's.
 - A `question` or `review_request` must fill in `what_changes` and `undo`. That is what lets the inbox show the exact action, the reason, what will change and how to undo it (standards §3).
 - `options` are the choices the team proposes. `default` is the option the team would take, which the owner can **approve**. **Edit** changes it, **reply** answers in the owner's own words, and **decline** says no. All four are a `reply`.
 

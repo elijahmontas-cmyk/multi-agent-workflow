@@ -43,6 +43,7 @@ CLAUDE.md                                  rules summary, points here
 .claude/hooks/stop-gate.sh                 Stop/SubagentStop gate: orchestrator runs check-workflow --final, implementer runs verify.sh
 .claude/hooks/run-record.sh                opens and ends a run in orchestration/run.json (SessionStart/SessionEnd hook for the orchestrator; also run by evals/run.sh and the audit skills)
 .claude/hooks/event-log.sh                 background hook on every event: one line per event in orchestration/logs/<run_id>.jsonl; links each implementer to its task
+.claude/hooks/usage.sh                     SubagentStop/Stop/SessionEnd hook: appends each agent's and the run's cost and turns to the same log (dashboard/CONTRACT.md)
 .claude/agents/{orchestrator,architect,implementer,reviewer}.md
 orchestration/run.json             the current run: run_id, project, goal, source (gitignored)
 orchestration/logs/<run_id>.jsonl  the run's event log (gitignored); no-run.jsonl for events outside a run
@@ -73,7 +74,8 @@ Every run of the team is one record in `orchestration/run.json`, and every hook 
   - Who opens it: for an interactive team run, the SessionStart hook (`run-record.sh --hook`, orchestrator only) opens it with no project, and the orchestrator sets `project` and `goal` first thing. For an eval run, `evals/run.sh` opens it with the task's `project.txt` and goal before the team starts. The audit skills open it with `run-record.sh start --source interactive --project audit`.
   - Who ends it: the SessionEnd hook for the orchestrator, `evals/run.sh` after the session, and the audit skills at their last step. `--final` requires `run.json` with its project and goal set.
   - One run is open at a time per checkout. `run-record.sh start` refuses to open a run while another source's or project's run is open.
-- The event log: `event-log.sh` runs with `"async": true` on SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionDenied, Notification, SubagentStart, SubagentStop, Stop, StopFailure, PreCompact and SessionEnd. It never blocks. Each line: `{"ts", "run_id", "project", "source", "event", "session_id", "agent_id", "agent_type", "task_id", "tool_name", "tool_use_id", "detail", "cwd"}`. `detail` is at most 200 characters: the Bash command, the file path, the subagent type and description, or the notification. File contents are never logged.
+- The event log: `event-log.sh` runs with `"async": true` on SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionDenied, Notification, SubagentStart, SubagentStop, Stop, StopFailure, PreCompact and SessionEnd. It never blocks. Each line: `{"ts", "run_id", "project", "source", "event", "session_id", "agent_id", "agent_type", "task_id", "tool_name", "tool_use_id", "detail", "cwd", "last_message"}`. `detail` is at most 200 characters: the Bash command, the file path, the subagent type and description, or the notification. `last_message` is the agent's last message, at most 600 characters, on Stop and SubagentStop only. File contents are never logged.
+- Cost and turns: `usage.sh` runs synchronously on SubagentStop, Stop and SessionEnd. It reads the agent's or lead's transcript and appends an `AgentUsage` or `RunUsage` line to the same log, priced from `dashboard/prices.json`. `run-record.sh --hook` also records the lead's process (`pid`, `pid_started`, `pid_command`) in `run.json` at SessionStart.
   - `task_id` comes from the task whose `agent_id` matches (implementers), the one task in `review` (reviewers), or the `"<task_id>: "` at the start of the Agent call's description (the orchestrator's calls).
   - Events with no open run go to `logs/no-run.jsonl`, for example a session that isn't the team's.
   - Limits: async hooks run in parallel, so lines can be out of order by a few milliseconds (sort by `ts`). An implementer's events before its handoff file exists (its first `git status`) have `task_id` `""`; its `agent_id` ties them to the task afterwards. In an interactive run the very first SessionStart line can land in `no-run.jsonl`, because the run is opened by a hook on the same event.
@@ -139,7 +141,7 @@ The code is in `src/` (one module per artifact, plus `workflow.ts` for the cross
   - `stop-gate.sh` (Stop, SubagentStop) blocks the orchestrator from finishing while `check-workflow --final` fails, and an implementer while verify.sh fails in its worktree. Each gets one push back; when `stop_hook_active` is set it may stop, so an agent that is truly blocked can still report.
   - The reviewer's Bash guard, above.
 - `TeammateIdle` and `TaskCompleted` ignore matchers. When verify.sh exits 2, the teammate keeps working, or the task stays open, with the log as feedback. Neither fires today (see Known limits).
-- `event-log.sh` and `run-record.sh --hook` never block (they always exit 0), so they can't stop a run, only fail to record it.
+- `event-log.sh`, `usage.sh` and `run-record.sh --hook` never block (they always exit 0), so they can't stop a run, only fail to record it.
 
 ## Known limits
 

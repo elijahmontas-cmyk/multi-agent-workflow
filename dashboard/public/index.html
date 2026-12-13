@@ -3,28 +3,70 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Agent team: live</title>
+    <title>Your agent team</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <header>
-      <h1>Agent team</h1>
-      <fieldset id="source">
-        <legend>Runs</legend>
-        <label><input type="radio" name="source" value="interactive" /> Interactive</label>
-        <label><input type="radio" name="source" value="eval" /> Eval</label>
-      </fieldset>
-      <ul id="legend" aria-label="Status colors"></ul>
-      <p id="conn" class="conn">connecting…</p>
+      <h1>Your agent team</h1>
+      <div class="seg" role="group" aria-label="Which runs">
+        <button type="button" data-source="interactive" id="tab-interactive">Your runs</button>
+        <button type="button" data-source="eval" id="tab-eval">Practice runs</button>
+      </div>
+      <p id="live" class="live" aria-live="polite">Connecting…</p>
+      <div class="seg theme" role="group" aria-label="Theme">
+        <button type="button" data-theme="light">Light</button>
+        <button type="button" data-theme="dark">Dark</button>
+      </div>
     </header>
+    <div id="banner" class="banner" role="alert" hidden></div>
+    <div id="toasts" class="toasts" aria-live="assertive"></div>
     <main>
-      <section id="graph-wrap" aria-label="Run graph">
-        <div id="lanes"></div>
-      </section>
-      <aside id="details" aria-live="polite">
-        <p class="hint">Click a node to see its details.</p>
-      </aside>
+      <p id="note" class="note"></p>
+      <section id="summary" class="summary" aria-label="Summary"></section>
+      <section id="stats" class="stats" aria-label="Today in numbers"></section>
+      <div class="grid">
+        <div class="col">
+          <section class="card" aria-labelledby="map-h">
+            <div class="ch">
+              <div>
+                <h2 id="map-h">Team map</h2>
+                <p id="map-sub" class="sub"></p>
+              </div>
+              <ul id="legend" class="legend" aria-label="Status key"></ul>
+            </div>
+            <div id="map" class="mapbox"></div>
+            <p class="hint">To see another run's team, pick it in the list below. Click any box for its details.</p>
+          </section>
+          <section class="card" aria-labelledby="runs-h">
+            <div class="ch"><h2 id="runs-h">Runs by status</h2><span id="runs-count" class="pill"></span></div>
+            <div id="runs"></div>
+          </section>
+          <section class="card" aria-labelledby="health-h">
+            <h2 id="health-h">Health checks</h2>
+            <div id="health"></div>
+          </section>
+        </div>
+        <div class="col">
+          <section class="card" aria-labelledby="queue-h">
+            <div class="ch"><h2 id="queue-h">Needs you</h2><span id="queue-count" class="pill"></span></div>
+            <p class="sub">Questions and approvals from your own runs land here, with an alert.</p>
+            <div id="queue"></div>
+          </section>
+          <section class="card" aria-labelledby="details-h" aria-live="polite">
+            <p id="details-kind" class="kick"></p>
+            <div id="details"></div>
+          </section>
+          <section class="card" aria-labelledby="activity-h">
+            <h2 id="activity-h">Activity</h2>
+            <p class="sub">Newest first</p>
+            <ol id="activity" class="feed"></ol>
+          </section>
+        </div>
+      </div>
     </main>
+    <div id="scrim" class="scrim" hidden></div>
+    <aside id="drawer" class="drawer" aria-labelledby="drawer-h" hidden></aside>
     <script src="/app.js"></script>
   </body>
 </html>

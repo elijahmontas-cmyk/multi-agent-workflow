@@ -83,3 +83,13 @@ test("the run is opened and ended by a synchronous hook at session start and end
   }
   assert.ok(settings.permissions.allow.includes("Bash(.claude/hooks/run-record.sh *)"));
 });
+
+test("usage.sh records cost and turns synchronously, inside the SessionEnd time limit", () => {
+  for (const [event, timeout] of [["SubagentStop", 30], ["Stop", 30], ["SessionEnd", 10]] as const) {
+    const u = commandsOn(event).filter((h) => h.command.endsWith("/.claude/hooks/usage.sh"));
+    assert.equal(u.length, 1, `${event}: usage.sh registered ${u.length} times`);
+    // Claude Code cancels async hooks still running when a -p session exits.
+    assert.notEqual(u[0].async, true, `${event}: usage.sh must not be async`);
+    assert.equal((u[0] as { timeout?: number }).timeout, timeout, event);
+  }
+});

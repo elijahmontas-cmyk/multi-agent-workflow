@@ -1,0 +1,24 @@
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChySc3NHkHgrxgm9X44LL", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 480, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8987, "cache_creation": {"ephemeral_5m_input_tokens": 8987, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChySc3NHkHgrxgm9X44LL", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 480, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8987, "cache_creation": {"ephemeral_5m_input_tokens": 8987, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChySc3NHkHgrxgm9X44LL", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 480, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8987, "cache_creation": {"ephemeral_5m_input_tokens": 8987, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChySc3NHkHgrxgm9X44LL", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 480, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8987, "cache_creation": {"ephemeral_5m_input_tokens": 8987, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChyScMtmGzsdWLSa3VnHb", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 328, "cache_read_input_tokens": 8987, "cache_creation_input_tokens": 6679, "cache_creation": {"ephemeral_5m_input_tokens": 6679, "ephemeral_1h_input_tokens": 0}}}}
+{"type": "assistant", "message": {"id": "msg_011ChyScMtmGzsdWLSa3VnHb", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 328, "cache_read_input_tokens": 8987, "cache_creation_input_tokens": 6679, "cache_creation": {"ephemeral_5m_input_tokens": 6679, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChyScMtmGzsdWLSa3VnHb", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 328, "cache_read_input_tokens": 8987, "cache_creation_input_tokens": 6679, "cache_creation": {"ephemeral_5m_input_tokens": 6679, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChyScMtmGzsdWLSa3VnHb", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 328, "cache_read_input_tokens": 8987, "cache_creation_input_tokens": 6679, "cache_creation": {"ephemeral_5m_input_tokens": 6679, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChySccqgayvKBayhveBfK", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 6, "cache_read_input_tokens": 15666, "cache_creation_input_tokens": 1289, "cache_creation": {"ephemeral_5m_input_tokens": 1289, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChyU6J8CBd6iHkpZKoz69", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 4, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 17006, "cache_creation": {"ephemeral_5m_input_tokens": 17006, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChyVLgvQcfNkJe8fKTjUD", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 8, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 17055, "cache_creation": {"ephemeral_5m_input_tokens": 17055, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011ChyWaLe2BWJXULbkW5iaB", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 6, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 17104, "cache_creation": {"ephemeral_5m_input_tokens": 17104, "ephemeral_1h_input_tokens": 0}}}}
+{"type": "assistant", "message": {"id": "a2d382d5-23bd-4d0a-905b-c40c2234dd32", "model": "<synthetic>", "usage": {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0, "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 0}}}}

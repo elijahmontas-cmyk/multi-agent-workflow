@@ -10,7 +10,10 @@ export default tseslint.config(
     files: ["dashboard/public/**/*.js"],
     languageOptions: {
       sourceType: "script",
-      globals: { document: "readonly", location: "readonly", history: "readonly", EventSource: "readonly", URL: "readonly", URLSearchParams: "readonly" },
+      globals: {
+        document: "readonly", location: "readonly", history: "readonly", EventSource: "readonly", URL: "readonly", URLSearchParams: "readonly",
+        window: "readonly", localStorage: "readonly", sessionStorage: "readonly", Notification: "readonly", setInterval: "readonly",
+      },
     },
   },
 );

@@ -9,10 +9,12 @@ import { fileURLToPath } from "node:url";
 import { buildGraph, type Graph, type GraphNode } from "../src/dashboard/graph.ts";
 import { defaultLocations, loadRuns, type Locations } from "../src/dashboard/load.ts";
 import { startDashboard } from "../src/dashboard/server.ts";
+import type { View } from "../src/dashboard/view.ts";
 
-// test/fixtures/dashboard-repo holds the tracking files of the 8 eval runs saved on 2026-12-13
-// (run.json, task-graph.json, reviews/ and logs/ of each evals/runs/<stamp>-<task>/, copied
-// unchanged), and those runs' lines from evals/results.jsonl.
+// test/fixtures/dashboard-repo holds the tracking files of the 9 eval runs saved on 2026-12-13
+// (run.json, task-graph.json, spec.md, reviews/ and logs/ of each evals/runs/<stamp>-<task>/,
+// copied unchanged), and those runs' lines from evals/results.jsonl. transcripts/ holds the same
+// runs' Claude Code transcripts cut down to line types, message ids, models and token usage.
 const fixture = fileURLToPath(new URL("./fixtures/dashboard-repo", import.meta.url));
 const saved: Locations = { repo: fixture, evalRuns: join(fixture, "no-eval-runs") };
 
@@ -34,13 +36,14 @@ const RUNS = {
   utilization: "20261213T055532Z-6d0eeb",
   signupSlept: "20261213T070348Z-7b680d",
   signupRerun: "20261213T151702Z-7f07a6",
+  clampAgain: "20261213T154315Z-2f2260",
 };
 
-test("today's 8 saved eval runs load, newest first, each with its log and result line", () => {
+test("today's 9 saved eval runs load, newest first, each with its log and result line", () => {
   const runs = loadRuns(saved);
   assert.deepEqual(
     runs.map((r) => r.run.run_id),
-    [RUNS.signupRerun, RUNS.signupSlept, RUNS.utilization, RUNS.slugify, RUNS.pluralize, RUNS.money, RUNS.clampIndex, RUNS.clamp],
+    [RUNS.clampAgain, RUNS.signupRerun, RUNS.signupSlept, RUNS.utilization, RUNS.slugify, RUNS.pluralize, RUNS.money, RUNS.clampIndex, RUNS.clamp],
   );
   for (const r of runs) {
     assert.equal(r.where, "eval-saved");
@@ -50,19 +53,19 @@ test("today's 8 saved eval runs load, newest first, each with its log and result
     assert.ok(r.events.length > 50, `${r.run.run_id}: ${r.events.length} events`);
     assert.ok(r.result, `${r.run.run_id} has its results.jsonl line`);
   }
-  assert.equal(runs.reduce((n, r) => n + r.events.length, 0), 918);
+  assert.equal(runs.reduce((n, r) => n + r.events.length, 0), 1036);
 });
 
-test("the eval graph: one project, 8 runs, 7 tasks, each task with its implementer and reviewer", () => {
+test("the eval graph: one project, 9 runs, 8 tasks, each task with its implementer and reviewer", () => {
   const g = buildGraph(loadRuns(saved), { source: "eval" });
   assert.deepEqual(
     byKind(g, "project").map((p) => [p.label, p.lane, p.status, p.sublabel]),
-    [["subscriber-website", "product", "passed", "8 runs · passed"]],
+    [["subscriber-website", "product", "passed", "9 runs · passed"]],
   );
-  assert.equal(byKind(g, "run").length, 8);
+  assert.equal(byKind(g, "run").length, 9);
   assert.ok(byKind(g, "run").every((r) => r.parent === "project:product:subscriber-website"));
   const tasks = byKind(g, "task");
-  assert.equal(tasks.length, 7);
+  assert.equal(tasks.length, 8);
   for (const t of tasks) {
     assert.equal(t.status, "passed", t.id);
     assert.match(t.sublabel, /^passed · attempt 1 · review pass$/, t.id);
@@ -86,7 +89,7 @@ test("the eval graph: one project, 8 runs, 7 tasks, each task with its implement
 test("run statuses: passed, money graded by owner (not a fail), the slept run failed", () => {
   const g = buildGraph(loadRuns(saved), { source: "eval" });
   const st = (id: string) => node(g, `run:${id}`).status;
-  for (const id of [RUNS.clamp, RUNS.clampIndex, RUNS.pluralize, RUNS.slugify, RUNS.utilization, RUNS.signupRerun]) assert.equal(st(id), "passed", id);
+  for (const id of [RUNS.clamp, RUNS.clampIndex, RUNS.pluralize, RUNS.slugify, RUNS.utilization, RUNS.signupRerun, RUNS.clampAgain]) assert.equal(st(id), "passed", id);
   assert.equal(st(RUNS.money), "blocked");
   assert.match(node(g, `run:${RUNS.money}`).sublabel, /^graded by owner · \$0\.69/);
   assert.equal(field(node(g, `run:${RUNS.money}`), "Status"), "blocked (graded by owner)");
@@ -236,10 +239,13 @@ test("a review path that leaves the run folder is not read", () => {
 
 // The server.
 
-function get(url: string, opts: { method?: string; host?: string } = {}): Promise<{ status: number; headers: Record<string, unknown>; body: string }> {
+function get(url: string, opts: { method?: string; host?: string; origin?: string } = {}): Promise<{ status: number; headers: Record<string, unknown>; body: string }> {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
-    const req = request({ hostname: u.hostname, port: u.port, path: u.pathname + u.search, method: opts.method ?? "GET", headers: opts.host ? { host: opts.host } : {} }, (res) => {
+    const headers: Record<string, string> = {};
+    if (opts.host) headers.host = opts.host;
+    if (opts.origin) headers.origin = opts.origin;
+    const req = request({ hostname: u.hostname, port: u.port, path: u.pathname + u.search, method: opts.method ?? "GET", headers }, (res) => {
       let body = "";
       res.on("data", (c: Buffer) => (body += c.toString()));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }));
@@ -280,7 +286,18 @@ test("the server serves the page and the graph on localhost, read-only, and refu
     assert.equal((await get(`${d.url}app.js`)).status, 200);
 
     const graph = JSON.parse((await get(`${d.url}api/graph?source=eval`)).body) as Graph;
-    assert.equal(graph.nodes.filter((n) => n.kind === "run").length, 8);
+    assert.equal(graph.nodes.filter((n) => n.kind === "run").length, 9);
+
+    const v = JSON.parse((await get(`${d.url}api/view?source=eval`)).body) as View;
+    assert.equal(v.runs.length, 9);
+    assert.equal((JSON.parse((await get(`${d.url}api/view`)).body) as View).source, "interactive", "your runs are the default");
+
+    // Data requests carrying another site's Origin are refused; the page's own origin is fine.
+    const own = d.url.replace(/\/$/, "");
+    assert.equal((await get(`${d.url}api/view`, { origin: "https://evil.example" })).status, 403);
+    assert.equal((await get(`${d.url}api/stream`, { origin: "http://127.0.0.1:1" })).status, 403);
+    assert.equal((await get(`${d.url}api/view`, { origin: own })).status, 200);
+    assert.equal((await get(`${d.url}api/view`, { host: `evil.example:${new URL(d.url).port}` })).status, 403);
     assert.deepEqual((JSON.parse((await get(`${d.url}api/graph`)).body) as Graph).source, "interactive", "interactive is the default");
 
     assert.equal((await get(`${d.url}api/graph`, { method: "POST" })).status, 405);
@@ -295,7 +312,7 @@ test("the server serves the page and the graph on localhost, read-only, and refu
   await assert.rejects(startDashboard({ ...saved, host: "0.0.0.0", port: 0 }), /localhost-only/);
 });
 
-test("the stream pushes a new graph when the run's log grows", async () => {
+test("the stream pushes a new view when the run's log grows", async () => {
   const dir = repo();
   const orch = join(dir, "orchestration");
   const runId = "20261213T140000Z-ffffff";
@@ -304,8 +321,8 @@ test("the stream pushes a new graph when the run's log grows", async () => {
   ]);
   const d = await startDashboard({ repo: dir, evalRuns: join(dir, "none"), port: 0, intervalMs: 50 });
   try {
-    const graphs: Graph[] = await new Promise((resolve, reject) => {
-      const got: Graph[] = [];
+    const views: View[] = await new Promise((resolve, reject) => {
+      const got: View[] = [];
       const u = new URL(`${d.url}api/stream?source=interactive`);
       const req = request({ hostname: u.hostname, port: u.port, path: u.pathname + u.search }, (res) => {
         let buf = "";
@@ -315,9 +332,10 @@ test("the stream pushes a new graph when the run's log grows", async () => {
           while ((i = buf.indexOf("\n\n")) >= 0) {
             const msg = buf.slice(0, i);
             buf = buf.slice(i + 2);
+            if (!msg.startsWith("event: view")) continue;
             const data = msg.split("\n").find((l) => l.startsWith("data: "));
             if (!data) continue;
-            got.push(JSON.parse(data.slice(6)) as Graph);
+            got.push(JSON.parse(data.slice(6)) as View);
             if (got.length === 1) {
               appendFileSync(join(orch, "logs", `${runId}.jsonl`), line({ ts: "2026-12-13T14:00:02.000Z", event: "SubagentStart", agent_id: "z9", agent_type: "architect" }));
             } else {
@@ -331,9 +349,9 @@ test("the stream pushes a new graph when the run's log grows", async () => {
       req.end();
       setTimeout(() => reject(new Error("no update within 5s")), 5000).unref();
     });
-    assert.equal(graphs[0].nodes.some((n) => n.id === `agent:${runId}:z9`), false);
-    const architect = graphs[1].nodes.find((n) => n.id === `agent:${runId}:z9`);
-    assert.equal(architect?.status, "running");
+    assert.equal(views[0].details[`agent:${runId}:z9`], undefined);
+    assert.equal(views[1].details[`agent:${runId}:z9`]?.status, "working");
+    assert.equal(views[1].summary.working.status, "working");
   } finally {
     await d.close();
   }

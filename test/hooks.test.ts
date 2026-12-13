@@ -447,7 +447,7 @@ test("event-log writes one line per event to the open run's log, and to no-run.j
   logEvent(dir, { hook_event_name: "PreToolUse", agent_type: "orchestrator", tool_name: "Write", tool_input: { file_path: "/p/orchestration/task-graph.json", content: "SECRET-CONTENT" } });
   logEvent(dir, { hook_event_name: "Notification", message: "Claude needs your permission to use Bash" });
   const lines = logLines(dir, id);
-  assert.deepEqual(Object.keys(lines[0]), ["ts", "run_id", "project", "source", "event", "session_id", "agent_id", "agent_type", "task_id", "tool_name", "tool_use_id", "detail", "cwd"]);
+  assert.deepEqual(Object.keys(lines[0]), ["ts", "run_id", "project", "source", "event", "session_id", "agent_id", "agent_type", "task_id", "tool_name", "tool_use_id", "detail", "cwd", "last_message"]);
   assert.deepEqual(lines.map((l) => [l.event, l.run_id, l.project, l.source, l.tool_name, l.detail]), [
     ["PreToolUse", id, "content-marketing", "interactive", "Bash", "git status"],
     ["PreToolUse", id, "content-marketing", "interactive", "Write", "/p/orchestration/task-graph.json"],

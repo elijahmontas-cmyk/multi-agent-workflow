@@ -61,7 +61,7 @@ function truncate(s: string, max: number): string {
   return s.length <= max ? s : `${s.slice(0, max - 1)}…`;
 }
 
-interface Agent {
+export interface Agent {
   id: string;
   type: string;
   events: LogEvent[];
@@ -71,7 +71,7 @@ interface Agent {
 }
 
 /** One entry per agent_id in the log, in order of first appearance. */
-function agentsOf(run: RunData): Agent[] {
+export function agentsOf(run: RunData): Agent[] {
   const byId = new Map<string, Agent>();
   for (const e of run.events) {
     if (!e.agent_id) continue;
@@ -94,9 +94,9 @@ function agentsOf(run: RunData): Agent[] {
   return [...byId.values()];
 }
 
-const isRunning = (run: RunData) => run.run.ended_at === "";
+export const isRunning = (run: RunData) => run.run.ended_at === "";
 
-function taskStatus(t: TaskEntry, runRunning: boolean): Status {
+export function taskStatus(t: TaskEntry, runRunning: boolean): Status {
   switch (t.status) {
     case "completed":
       return "passed";
@@ -110,7 +110,7 @@ function taskStatus(t: TaskEntry, runRunning: boolean): Status {
   }
 }
 
-function runStatus(run: RunData): Status {
+export function runStatus(run: RunData): Status {
   if (isRunning(run)) return "running";
   if (run.result) {
     if (run.result.grade === "graded by owner") return "blocked";
@@ -123,7 +123,7 @@ function runStatus(run: RunData): Status {
   return run.tasks.every((t) => t.status === "completed") ? "passed" : "failed";
 }
 
-function agentStatus(a: Agent, run: RunData, task: TaskEntry | undefined, reviewers: Agent[], runSt: Status): Status {
+export function agentStatus(a: Agent, run: RunData, task: TaskEntry | undefined, reviewers: Agent[], runSt: Status): Status {
   if (a.started && !a.stopped) return isRunning(run) ? "running" : "finished";
   if (!isRunning(run) && !a.started && !a.stopped) return "finished";
   if (a.type === "implementer" && task) {

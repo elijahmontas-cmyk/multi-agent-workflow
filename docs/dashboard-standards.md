@@ -67,7 +67,7 @@ Every node, row, card and badge shows status as an **icon, a word and a color, a
 2. **Today in numbers**: a row of four big numbers under the summary, each with one small line under it:
    - **Runs today**;
    - **Passed today**, as a percentage, with "3 of 4 runs" under it;
-   - **Cost today**, with the cap under it. There is a $5 cap per run but no daily cap today, so the page says "no daily cap set" (see "Open questions" at the end);
+   - **Cost today** against the **$25 daily cap**, with a bar. It counts every run started today, your own and practice runs together, because the cap is for the whole team. At 80% ($20) the page warns (see "Daily cap" below);
    - **Waiting on you**, the count of open Needs-you items.
 3. **Needs you**, an approval queue. One compact card per request, showing:
    - who asks and about which run;
@@ -99,7 +99,21 @@ A risk badge says how much a wrong answer could hurt. It is a word with one to t
 | Medium | ▮▮▯ | Changes what subscribers see or how data is handled, and is easy to change until a builder starts. |
 | High | ▮▮▮ | Hard to undo, or touches money, accounts, security or deletion, or spends past a cap. |
 
-Who sets the risk is a phase 3 question in `dashboard/MESSAGES.md`; until then the page derives it from the request type and says "risk not set" when it can't.
+**Decided (2026-12-13): a fixed rule by action type.** Each request names its action, and the action sets the level:
+
+| Action | Risk |
+|---|---|
+| Reading (`read`) | Low |
+| Changing code (`change_code`) | Medium |
+| Anything that deletes, pushes or spends (`delete`, `push`, `spend`) | High |
+
+An agent may raise the level in its request (`body.risk`), never lower it: the page shows the higher of the two. A request with no action, or one the page doesn't know, counts as high. The fields are in `dashboard/MESSAGES.md`.
+
+### Daily cap
+
+**Decided (2026-12-13): $25 per day.** "Cost today" is shown against it, and from 80% ($20) the page warns: a yellow banner under the header, and an alert like the ones in section 5. Each run also stays capped at $5 (`--max-budget-usd 5`).
+
+The page uses Claude Code's own cost for a run when it has one (practice runs, from `evals/results.jsonl`). For your own runs it adds up the cost from the team's logs (`.claude/hooks/usage.sh`), which can read a little low, so that part is marked "≈ estimated". The page only shows and warns; it doesn't stop a run at the daily cap.
 
 ### Themes
 
@@ -117,7 +131,7 @@ Phone-friendly views of the inbox and of a single run.
 
 ## 5. Alerts
 
-- Alert only for **Needs you** and **Broken**. Nothing else makes a sound, a badge count or a notification.
+- Alert only for **Needs you**, **Broken**, and the **daily cap** reaching 80% (added by the owner on 2026-12-13). Nothing else makes a sound, a badge count or a notification.
 - An alert names the thing and the next step ("The planner has 5 questions about 'formatMoney'. Answer them to let the run continue.").
 
 ## 6. What it shows, and in which order
@@ -153,5 +167,4 @@ Phone-friendly views of the inbox and of a single run.
 
 ## Open questions
 
-- **Daily cap.** "Cost today against cap" needs a daily cap, and none exists: each run is capped at $5 (`--max-budget-usd 5`). Until the owner sets one, the page shows today's cost with "each run capped at $5 · no daily cap set".
-- **Who sets a request's risk.** The agent that asks, or a fixed rule per request type. Decided in phase 3, with the answer buttons.
+None. The daily cap and the risk rule were decided on 2026-12-13 (section 3).
