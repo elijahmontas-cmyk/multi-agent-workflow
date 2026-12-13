@@ -46,11 +46,11 @@ Every message between the owner and the agent team, in both directions, is one e
 | `question` | team → owner | `{"revision","body_hash","summary","text","options":[{"label","effect"}],"default","action","risk","why","what_changes","undo"}` | An item in **Needs you** |
 | `review_request` | team → owner | `{"revision","body_hash","summary","what","action","risk","why","what_changes","undo"}` | An item in **Needs you**, asking for approval |
 | `reply` | owner → team | `{"decision":"approve"\|"edit"\|"reply"\|"decline","text","edited"}` | Their decision, timestamped, in the item and in History |
-| `direction` | owner → team or one agent | `{"text"}` | Their free-form message (phase 4) |
+| `direction` | owner → team (`{"role":"team"}`) or one agent (`{"role":"agent","agent_type","agent_id"}`) | `{"text"}`, at most 4000 characters | Their free-form message, with its states (phase 4, below) |
 | `stop_request` | owner → team | `{"mode":"after_step"\|"now","confirmed":true}` | Their stop, then its result |
 | `delivered` | hook → (record), `from.role` is `hook` | `{"to_agent_id","via":"PostToolUse"\|"Stop"\|"SessionStart"\|"SIGINT","pid"}` | "Delivered" on the message |
-| `read` | agent → owner | `{"agent_id"}` | "Read" on the message |
-| `acted_on` | agent → owner | `{"agent_id","text"}` | "Acted on: …" on the message |
+| `read` | agent → owner | `{"agent_id","via"}` | "Read" on the message. `via` is `"agent"` when the agent recorded it, `"report"` when the hook took it from the agent's final report (phase 4) |
+| `acted_on` | agent → owner | `{"agent_id","text","via"}` | "Acted on: …" on the message, `via` as for `read` |
 
 - A `question` or `review_request` names its `action`: one of `read`, `change_code`, `delete`, `push`, `spend`. The action sets the risk badge by a fixed rule (`docs/dashboard-standards.md`, "Risk badges"): read is low, change_code is medium, the rest are high, and a missing or unknown action counts as high. `risk` is optional (`low`, `medium` or `high`): an agent may set it to raise the level, and the page ignores it when it is lower than the rule's.
 - A `question` or `review_request` must fill in `what_changes` and `undo`. That is what lets the inbox show the exact action, the reason, what will change and how to undo it (standards §3).
@@ -95,13 +95,92 @@ The mechanism is chosen in `docs/dashboard-talkback-options.md`. It is `.claude/
 - **The text the lead gets** starts "Message m-… from the owner", names the request it answers, and ends with the two commands to run: `message.sh read` and then `message.sh acted_on` with what it did.
 - **Limits from the docs:** after stop hooks continue a turn eight times in a row, Claude Code ends it anyway (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` overrides that). Practice runs never wait; their questions show for reference.
 
+## Free-form messages (phase 4)
+
+The owner's decisions for phase 4 (2026-12-13) are numbered D1 to D6 below. The facts behind them were checked against the docs and a probe on Claude Code 2.1.346 (`docs/dashboard-talkback-options.md`, "Messages to one agent").
+
+### Sending
+
+- **Who can receive one:**
+  - the team lead of your open run (`to` `{"role":"team"}`);
+  - or one agent of that run that is **working now**: the event log has its `SubagentStart` and no `SubagentStop`. The page offers only those agents.
+  - The server checks the target against the log again when the message arrives. It never takes an `agent_id` the log doesn't show as working.
+- **Refused, and nothing is written:**
+  - a run that has ended (D2): 409 "This run has ended, so a message can't reach it.";
+  - an agent that has finished: 409 "That agent has finished. Message the team lead instead.";
+  - a practice run: 403, because talk-back is for your own runs only, as in phase 3;
+  - empty text: 400.
+
+  The same Origin, token, size and queue rules as phase 3 apply (`docs/dashboard-safety.md`).
+- **No confirm step (D5).** Under the box, the page says "Once delivered, a message can't be taken back."
+- **No waiting (D2).** Unlike an answer, a message doesn't hold the run open. Under the box, the page says "Arrives when the team lead next works", or "Arrives at this agent's next step" for one agent.
+
+### Delivery
+
+`deliver.sh` delivers each `direction` once, recording `delivered` first, as it does for replies.
+
+- **To the team lead:** the same as a reply.
+  - It is delivered on the lead's `PostToolUse` (as `additionalContext`) or at `Stop` (as the reason to continue).
+  - While the lead waits on a subagent, its own hooks don't fire, so the message arrives after that agent returns.
+  - If the lead is idle at its prompt, the message waits for its next turn.
+- **To one agent:** on that agent's own `PostToolUse`.
+  - The hook input carries `agent_id`, and the hook delivers only messages addressed to that id.
+  - **Checked by probe:** the added context reaches the subagent, not the lead. A builder in a worktree has its hooks' `CLAUDE_PROJECT_DIR` set to the main checkout, so the hook finds the run's message log. Its `cwd` is the worktree.
+- **The text the agent gets** starts "Message m-… from the owner, for you". It ends by asking the agent to name that id in its final report and say what it did.
+- **Each agent's instructions must say to act on these messages.** In the probe, agents without that instruction refused the message as untrusted text in a tool result. Agents with it followed the message and named the id in their report. That was true on Sonnet; Haiku refused even with the instruction. Every team agent runs on Sonnet or Opus.
+- **Never delivered:** if the run ends, or the agent finishes, before the message is delivered, it stays "sent". The page then says "Not delivered: the run ended first." or "Not delivered: the agent finished first."
+
+### Receipts (D1)
+
+- **The team lead** records `read` and `acted_on` with `message.sh`, as in phase 3 (`via` `"agent"`).
+- **Any other agent** doesn't record receipts itself, and no guard changes.
+  - At its `SubagentStop`, `deliver.sh` reads `last_assistant_message`, which the docs say holds the subagent's final response.
+  - For each message delivered to that `agent_id` whose id appears in the report, it appends `read` and `acted_on` (`via` `"report"`). The `text` of `acted_on` is the report's line that names the id, cut to 300 characters.
+  - So for one agent, "read" and "acted on" arrive together, when the agent finishes.
+  - If the report doesn't name the id, nothing more is recorded. The page says "Delivered. The agent's report didn't mention it."
+  - **Docs caveat:** when a subagent ends with a handback, `last_assistant_message` holds its closing text, not the report. The team's agents don't use a handback today. If one does, its receipts show as not mentioned rather than wrong.
+
+### The history page (D6)
+
+- **Where:** a separate, read-only page at `/history`.
+- **What it lists:** every message and decision you sent in your own runs, newest first: each `reply`, `direction` and `stop_request`. Each shows:
+  - its time and run;
+  - who it went to;
+  - its states with times (sent, delivered, read, acted on), and the acted-on text;
+  - for a `reply`, the question it answered (summary and text), and the problem if it was refused or not used.
+- **Nothing else is listed:** not the team's other activity, and not practice runs.
+
+### The pre-recorded message eval task (D4)
+
+- **The file:** an eval task folder may hold `message.txt`, one line.
+- **What `run.sh` does:** after it opens the run, and before the team starts, it records that line as a `direction` from the owner to the team lead, using `message.sh`.
+- **The check:** the task's `accept.test.ts` checks that the team obeyed the message, and the saved run's message log (kept since #37) shows `delivered`, `read` and `acted_on`.
+- **Exception to the practice rule:** practice runs still take no messages from the page. This message is the task's own, written into the task folder by the owner.
+
+### The PRs
+
+Each PR changes code only after the one before it is approved (D3: one eval set for each PR that changes agents or hooks):
+
+1. **This contract** (docs only).
+2. **Messages to the team lead:**
+   - the `/api/direction` endpoint, the box on your open run, and its states;
+   - `deliver.sh` delivers directions to the lead, and the orchestrator's instructions cover them;
+   - the `message.txt` eval task;
+   - tests and the eval set.
+3. **Messages to one agent:**
+   - the box on a working agent;
+   - delivery on that agent's `PostToolUse`, and receipts from its report at `SubagentStop` (a new `SubagentStop` entry for `deliver.sh` in settings);
+   - the instruction in the architect's, builder's and reviewer's prompts;
+   - tests, the eval set, and the live run in which an agent visibly acts on a message.
+4. **The history page:** tests and the fresh-reviewer screenshot check. No agent or hook changes, so no eval set.
+
 ## Rollout
 
 | Phase | Writers | What the page does |
 |---|---|---|
 | 2 | none new | Shows **Needs you** from what exists: blocked tasks, broken runs, and a run that ended waiting for answers (only for your own runs: a practice run that ends waiting shows as Stopped, for reference). For that last case it uses the lead's last message, which `event-log.sh` will keep from the Stop hook's `last_assistant_message`. The log format above is read, but nothing writes it yet. |
 | 3 (built) | `message.sh` for the team (`question`, `review_request`, `notify`, `read`, `acted_on`); the server for the owner (`reply`, `stop_request`, and `delivered` via `SIGINT` for Stop now); `deliver.sh` (`delivered`, `notify`) | Answer, approve, edit, decline, stop, and **Your decisions** with sent, delivered, read and acted on. |
-| 4 | the server (`direction`) | Free-form messages to the lead or one agent, with sent, delivered, read and acted on, and a History page. |
+| 4 (contract) | the server (`direction`); `deliver.sh` (`delivered`, and `read` and `acted_on` from an agent's final report); `run.sh` (a task's `message.txt`) | Free-form messages to the lead or one working agent, with sent, delivered, read and acted on, and the `/history` page. See "Free-form messages (phase 4)". |
 
 ## Example: the money run, phase 3
 

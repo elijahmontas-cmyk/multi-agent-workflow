@@ -50,4 +50,21 @@ The inbox gets one improvement over "the lead checks between tasks": when the le
 
 1. **The longest a Stop hook may wait:** answered from the docs in phase 3. Command hooks default to 600 s, `timeout` changes it, and no maximum is documented; a hook that times out is cancelled and its output dropped. `deliver.sh` waits up to 1500 s under an 1800 s timeout, and the page says "Still waiting for you. The run pauses at <time>". The docs also cap stop-hook continuations at eight in a row.
 2. **The desktop app, and interactive terminals:** still open. Whether a hook's `$PPID` is the session's own process in the desktop app is not documented. For an interactive terminal the docs describe only Ctrl+C (the first press interrupts, a second exits), so SIGINT there may interrupt the turn rather than end the session. Stop now refuses any process whose command isn't `claude`.
-3. **Long subagent calls:** a message reaches the lead only after its current call returns. While the lead waits on a builder, the lead's own hooks don't fire, so the hand-off is at the next step. A message to that builder (phase 4) goes through the builder's own hooks, which do fire.
+3. **Long subagent calls:** a message reaches the lead only after its current call returns. While the lead waits on a builder, the lead's own hooks don't fire, so the hand-off is at the next step. A message to that builder (phase 4) goes through the builder's own hooks, which do fire. Answered in "Messages to one agent" below.
+
+## Messages to one agent (phase 4)
+
+What the docs say, from https://code.claude.com/docs/en/hooks.md and sub-agents.md, on 2.1.346:
+- **Tool events in subagents:** "When a subagent calls a tool, tool events such as PreToolUse and PostToolUse fire the same configured hooks as in the main conversation." The input carries `agent_id` and `agent_type`.
+- **`additionalContext`:** it "inserts it into the conversation at the point where the hook fired". The docs don't say outright whether that means the subagent's conversation.
+- **SubagentStop:** it receives "stop_hook_active, agent_id, agent_type, agent_transcript_path, and last_assistant_message". `last_assistant_message` "contains the text content of the subagent's final response". The exception is a subagent that ends with a handback, where it holds the closing text instead.
+- **Worktrees:** `CLAUDE_PROJECT_DIR` "still points at the directory the session started in". The docs don't cover a subagent's worktree specifically.
+
+The probe, on 2026-12-13, in a scratch repository. A PostToolUse hook added one note to each subagent's first tool call. Two agents ran, one plain and one with `isolation: worktree`. It cost $0.17 for three runs.
+- **Where the note lands:** in the subagent's own conversation, not the lead's, for both agents.
+- **Worktree paths:** for the worktree agent, the hook's `CLAUDE_PROJECT_DIR` was the main checkout and its `cwd` was `.claude/worktrees/agent-<id>`.
+- **Without an instruction:** both agents saw the note and refused it as untrusted text in a tool result.
+- **With an instruction:** each agent's prompt said messages starting "Message m-… from the owner" come from the delivery hook and should be followed. On Sonnet, both followed it and named the message id in their final report. On Haiku, both still refused.
+- **The final report:** `last_assistant_message` at SubagentStop held it, with the message id.
+
+The contract that follows from this is in `dashboard/MESSAGES.md`, "Free-form messages (phase 4)".

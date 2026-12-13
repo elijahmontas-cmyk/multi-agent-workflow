@@ -23,4 +23,5 @@ The dashboard runs on the owner's Mac mini and, from phase 3, can change what th
 - **Confirmation for anything with an effect:** stop, decline, and approving a review. The dialog names the run, the task and the effect, in the owner's words.
 - **Turning it off:** `npm run dashboard -- --watch-only` turns talk-back off: no token is written, the page shows no controls, and every POST gets 403.
 - **Only your own runs:** answers and stops are accepted only for your current interactive run (`source` `interactive`). Practice runs stay watch-only.
+- **Messages (phase 4):** a `direction` goes only to your open run's team lead, or to an agent the event log shows as working now. The server checks this when the message arrives and never takes an agent id the log doesn't show. It passes through rules 3 to 9 like an answer: Origin, token, one append-only writer, no shell, record first, and 4000 characters at most. Its tests are listed with each rule in phase 4's PRs.
 - **The token** is in `~/.agent-dashboard/token` (folder 0700, file 0600), new each time the server starts.
