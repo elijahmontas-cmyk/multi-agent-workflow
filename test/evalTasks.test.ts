@@ -4,11 +4,16 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const tasksDir = join(import.meta.dirname, "../evals/tasks");
-const tasks = readdirSync(tasksDir, { withFileTypes: true })
-  .filter((d) => d.isDirectory())
-  .map((d) => d.name);
+// evals/run.sh deletes evals/tasks/ from the copy of the repo the team works in, so the graders'
+// tests stay hidden. Only there is the folder missing; everywhere else (a checkout, CI) these run.
+const hidden = !existsSync(tasksDir) && "evals/tasks/ is not in this copy (an eval run's team copy)";
+const tasks = hidden
+  ? []
+  : readdirSync(tasksDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name);
 
-test("every eval task has what evals/run.sh needs: a one-line goal and an acceptance test on EVAL_ROOT", () => {
+test("every eval task has what evals/run.sh needs: a one-line goal and an acceptance test on EVAL_ROOT", { skip: hidden }, () => {
   for (const t of tasks) {
     const goal = join(tasksDir, t, "goal.txt");
     const accept = join(tasksDir, t, "accept.test.ts");
@@ -21,7 +26,7 @@ test("every eval task has what evals/run.sh needs: a one-line goal and an accept
   }
 });
 
-test("the set holds the seed tasks and T4 to T7 from audit/evals/tasks.md, each new one with criteria", () => {
+test("the set holds the seed tasks and T4 to T7 from audit/evals/tasks.md, each new one with criteria", { skip: hidden }, () => {
   for (const t of ["clamp", "pluralize", "slugify-truncate", "clamp-index", "validate-signup", "utilization", "money"]) {
     assert.ok(tasks.includes(t), `evals/tasks/${t} is missing`);
   }
