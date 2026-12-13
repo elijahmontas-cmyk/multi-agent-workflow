@@ -205,3 +205,4 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
 .confirm p { margin: 6px 0; font-size: 14px; line-height: 1.45; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .message label.kick { display: block; margin-bottom: 8px; }
+.result:empty { display: none; }

@@ -528,7 +528,7 @@ test("a message is recorded as text, only the message log grows, and it reaches 
   try {
     const r = await s.post("api/direction", { run_id: RUN, text: `  ${nasty}  ` });
     assert.equal(r.status, 200, r.body);
-    assert.match(r.body, /It arrives when the team lead next works/);
+    assert.match(r.body, /Sent. Track it under Your messages and decisions/);
     const id = (JSON.parse(r.body) as { recorded: string }).recorded;
     const [ev] = log(dir);
     assert.deepEqual([ev.id, ev.type, ev.from, ev.to, ev.body.text], [id, "direction", { role: "owner" }, { role: "team" }, nasty]);
@@ -597,4 +597,17 @@ test("the view: your message shows in Your decisions with its states, or says wh
   v = buildView(loadRuns({ repo: ended, evalRuns: join(ended, "none") }), { source: "interactive", now: new Date("2026-12-13T15:30:00Z") });
   assert.deepEqual([v.decisions[0].state, v.decisions[0].problem], ["sent", "Not delivered: the run ended first"]);
   assert.equal(v.runs[0].can_message, false);
+});
+
+test("Activity: an acted-on message is green and whole words; a waiting notice is Needs you", { skip }, async () => {
+  const { buildView } = await import("../src/dashboard/view.ts");
+  const dir = project();
+  const long = "The builder added the comment above clamp, and the reviewer confirmed it on the first try without any further changes needed at all.";
+  message(dir, "acted_on", { refers_to: { id: "m-20261213T150000Z-aaaaaa" }, body: { agent_id: "", text: long } });
+  message(dir, "notify", { body: { text: "The team is waiting for your answer.", level: "info", wait_until: "2026-12-13T15:30:00.000Z" } });
+  const v = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") });
+  const acted = v.activity.find((a) => a.text.includes("acted on your message"));
+  assert.equal(acted?.status, "passed");
+  assert.ok(acted?.text.endsWith(long), "not cut mid-word");
+  assert.equal(v.activity.find((a) => a.text.includes("waiting for your answer"))?.status, "needs_you");
 });

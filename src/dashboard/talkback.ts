@@ -160,7 +160,7 @@ export function createTalkback(opts: TalkbackOptions) {
     if (text.length > MESSAGE_MAX) return fail(400, `A message is at most ${MESSAGE_MAX} characters; this one has ${text.length}.`);
     const id = await write("direction", { run_id: r.run.run_id, to: { role: "team" }, body: { text } });
     if (typeof id !== "string") return id;
-    return { status: 200, body: { ok: true, recorded: id, said: "Sent. It arrives when the team lead next works." } };
+    return { status: 200, body: { ok: true, recorded: id, said: "Sent. Track it under Your messages and decisions." } };
   }
 
   return { reply, stop, direction };

@@ -483,7 +483,7 @@ function messageBox(row) {
   const actions = el("div", { class: "actions" });
   actions.append(send);
   box.append(ta, actions, out);
-  box.append(el("p", { class: "fine" }, "Arrives when the team lead next works. Once delivered, a message can't be taken back. See Your decisions for when it's delivered, read and acted on."));
+  box.append(el("p", { class: "fine" }, "Arrives when the team lead next works. Once delivered, a message can't be taken back. See Your messages and decisions for when it's delivered, read and acted on."));
   return box;
 }
 
@@ -491,7 +491,7 @@ function stopControls(row) {
   const box = el("div", { class: "stop" });
   box.append(el("p", { class: "kick" }, "Stop this run"));
   if (row.stop.sent) {
-    box.append(el("p", { class: "plain" }, row.stop.sent === "now" ? "You stopped this run now. See Your decisions for what happened." : "You asked the team to stop after this step. See Your decisions for how far it got."));
+    box.append(el("p", { class: "plain" }, row.stop.sent === "now" ? "You stopped this run now. See Your messages and decisions for what happened." : "You asked the team to stop after this step. See Your messages and decisions for how far it got."));
     if (row.stop.sent === "now") return box;
   }
   const out = el("p", { class: "result", role: "status" });
@@ -538,8 +538,8 @@ function renderDecisions() {
     const steps = el("p", { class: "steps" });
     steps.textContent = ["sent", "delivered", "read", "acted_on"]
       .filter((k) => dcs.times[k])
-      .map((k) => `${WORD[k]} ${when(dcs.times[k], { noToday: true })}`)
-      .join(" · ");
+      .map((k) => `${WORD[k].replace(/ /g, "\u00a0")}\u00a0${when(dcs.times[k], { noToday: true }).replace(/ /g, "\u00a0")}`)
+      .join(" · ") + (!dcs.times.delivered && !dcs.problem ? " · not delivered yet: it arrives at the team lead's next step" : "");
     li.append(steps);
     if (dcs.acted_text) li.append(el("p", { class: "plain" }, `Acted on: ${dcs.acted_text}`));
     if (dcs.problem) li.append(el("p", { class: "result bad" }, dcs.problem.startsWith("Not delivered") ? `${dcs.problem}.` : `Not used: ${dcs.problem}.`));
