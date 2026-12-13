@@ -159,6 +159,8 @@ export interface RunRow {
   turns: number | null;
   map: MapNode[];
   stop: StopControl;
+  /** Open, your own, and the page talks back: the "Message the team lead" box shows. */
+  can_message: boolean;
 }
 
 export interface ActivityItem {
@@ -212,6 +214,13 @@ const cap1 = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 /** Ends a sentence with a period, unless it already ends in . ? or !. */
 const end = (s: string) => (/[.?!]["”]?$/.test(s) ? s : `${s}.`);
 const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
+/** Cut at a word boundary, so a long sentence never ends mid-word. */
+const cutWords = (s: string, n: number) => {
+  if (s.length <= n) return s;
+  const head = s.slice(0, n - 1);
+  const at = head.lastIndexOf(" ");
+  return `${(at > n / 2 ? head.slice(0, at) : head).trimEnd()}…`;
+};
 
 /** A task title without test-runner jargon ("and node:test tests"). */
 export function plainTitle(title: string): string {
@@ -369,10 +378,11 @@ function sentences(info: RunInfo): ActivityItem[] {
   for (const m of r.messages) {
     const summary = typeof m.body.summary === "string" ? q(cut(m.body.summary, 80)) : "";
     if (m.type === "question" || m.type === "review_request") add(m, info.practice ? "stopped" : "needs_you", end(`the team asked you ${summary || "a question"}`));
-    else if (m.type === "notify" && typeof m.body.text === "string") add(m, m.body.level === "broken" ? "failed" : "working", cut(m.body.text, 160));
+    else if (m.type === "notify" && typeof m.body.text === "string") add(m, m.body.level === "broken" ? "failed" : m.body.wait_until ? "needs_you" : "working", cutWords(m.body.text, 160));
     else if (m.type === "reply") add(m, "passed", "you answered the team.");
+    else if (m.type === "direction" && typeof m.body.text === "string") add(m, "working", end(`you messaged the team lead: ${q(cut(m.body.text, 120))}`));
     else if (m.type === "stop_request") add(m, "stopped", m.body.mode === "now" ? "you stopped the run now." : "you asked the team to stop after this step.");
-    else if (m.type === "acted_on" && typeof m.body.text === "string") add(m, "working", `the team lead acted on your message: ${cut(m.body.text, 120)}`);
+    else if (m.type === "acted_on" && typeof m.body.text === "string") add(m, "passed", `the team lead acted on your message: ${cutWords(m.body.text, 300)}`);
   }
   for (const e of r.events) {
     const a = e.agent_id ? agents.get(e.agent_id) : undefined;
@@ -604,11 +614,12 @@ function waitingUntil(r: RunData): string {
 function decisionsOf(info: RunInfo): Decision[] {
   const r = info.data;
   return r.messages
-    .filter((m) => m.type === "reply" || m.type === "stop_request")
+    .filter((m) => m.type === "reply" || m.type === "stop_request" || (m.type === "direction" && m.from_role === "owner"))
     .map((m) => {
       const p = ownerProgress(r, m);
       let text: string;
-      if (m.type === "stop_request") text = m.body.mode === "now" ? "You stopped the run now." : "You asked the team to stop after this step.";
+      if (m.type === "direction") text = end(`You told the team lead: ${q(cut(typeof m.body.text === "string" ? m.body.text : "", 300))}`);
+      else if (m.type === "stop_request") text = m.body.mode === "now" ? "You stopped the run now." : "You asked the team to stop after this step.";
       else {
         const asked = r.messages.find((x) => x.id === m.refers_to?.id);
         const summary = asked && typeof asked.body.summary === "string" ? q(asked.body.summary) : "a request";
@@ -628,7 +639,8 @@ function decisionsOf(info: RunInfo): Decision[] {
                   : `You answered ${summary}${own}`,
         );
       }
-      return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, problem: m.type === "reply" ? replyProblem(r, m) : "" };
+      const problem = m.type === "reply" ? replyProblem(r, m) : m.type === "direction" && p.state === "sent" && !isRunning(r) ? "Not delivered: the run ended first" : "";
+      return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, problem };
     });
 }
 
@@ -814,6 +826,7 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
       can_now: !i.practice && i.data.where === "interactive-current" && isRunning(i.data) && Number.isInteger(i.data.run.pid),
       sent: (i.data.messages.filter((m) => m.type === "stop_request").at(-1)?.body.mode as "after_step" | "now" | undefined) ?? "",
     },
+    can_message: !i.practice && i.data.where === "interactive-current" && isRunning(i.data),
   });
   const order = (a: RunInfo, b: RunInfo) =>
     STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.data.run.started_at < b.data.run.started_at ? 1 : -1);

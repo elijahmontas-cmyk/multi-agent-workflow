@@ -12,7 +12,7 @@ export default tseslint.config(
       sourceType: "script",
       globals: {
         document: "readonly", location: "readonly", history: "readonly", EventSource: "readonly", URL: "readonly", URLSearchParams: "readonly",
-        window: "readonly", localStorage: "readonly", sessionStorage: "readonly", Notification: "readonly", setInterval: "readonly", fetch: "readonly",
+        window: "readonly", localStorage: "readonly", sessionStorage: "readonly", Notification: "readonly", setInterval: "readonly", fetch: "readonly", queueMicrotask: "readonly",
       },
     },
   },

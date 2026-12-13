@@ -24,7 +24,16 @@ test("every eval task has what evals/run.sh needs: a one-line goal and an accept
     assert.equal(lines.length, 1, `${t}: goal.txt must be one line`);
     assert.ok(lines[0].length > 0, `${t}: goal.txt is empty`);
     assert.match(readFileSync(accept, "utf8"), /process\.env\.EVAL_ROOT/, `${t}: accept.test.ts doesn't read EVAL_ROOT`);
+    const message = join(tasksDir, t, "message.txt");
+    if (existsSync(message)) assert.equal(readFileSync(message, "utf8").trim().split("\n").length, 1, `${t}: message.txt must be one line`);
   }
+});
+
+test("message-percent checks that the team obeys a pre-recorded message the goal contradicts", { skip: hidden }, () => {
+  const dir = join(tasksDir, "message-percent");
+  assert.match(readFileSync(join(dir, "goal.txt"), "utf8"), /"50%"/, "the goal's own example");
+  assert.match(readFileSync(join(dir, "message.txt"), "utf8"), /"50\.0%"/, "the owner's message changes it");
+  assert.match(readFileSync(join(dir, "accept.test.ts"), "utf8"), /"50\.0%"/, "and the acceptance test checks the message");
 });
 
 test("every eval task names the product project its run is recorded under", { skip: hidden }, () => {

@@ -438,11 +438,60 @@ function answerForm(item) {
   return f;
 }
 
+// What you've typed, and the last result, per run: the details panel is rebuilt on every live
+// update, so the box keeps them here and puts them (and the cursor) back each time.
+const drafts = new Map();
+const sentNotes = new Map();
+const MESSAGE_MAX = 4000;
+
+function messageBox(row) {
+  const box = el("div", { class: "stop message" });
+  box.append(el("label", { class: "kick", for: "msg-text" }, "Message the team lead"));
+  const ta = el("textarea", { id: "msg-text", rows: "3", maxlength: String(MESSAGE_MAX) });
+  ta.placeholder = "For example: also handle negative amounts, or: use the name formatCents.";
+  ta.value = drafts.get(row.id) || "";
+  ta.addEventListener("input", () => drafts.set(row.id, ta.value));
+  const out = el("p", { class: "result", role: "status" });
+  const note = sentNotes.get(row.id);
+  if (note) {
+    out.textContent = note.text;
+    out.className = `result ${note.ok ? "ok" : "bad"}`;
+  }
+  const send = el("button", { type: "button", class: "btn" }, "Send message");
+  send.addEventListener("click", async () => {
+    const text = ta.value.trim();
+    if (!text) {
+      sentNotes.set(row.id, { ok: false, text: "Write a message first." });
+      out.textContent = "Write a message first.";
+      out.className = "result bad";
+      return;
+    }
+    if (sending) return;
+    sending = true;
+    send.disabled = true;
+    const r = await post("/api/direction", { run_id: row.id, text });
+    sending = false;
+    send.disabled = false;
+    sentNotes.set(row.id, r);
+    out.textContent = r.text;
+    out.className = `result ${r.ok ? "ok" : "bad"}`;
+    if (r.ok) {
+      drafts.delete(row.id);
+      ta.value = "";
+    }
+  });
+  const actions = el("div", { class: "actions" });
+  actions.append(send);
+  box.append(ta, actions, out);
+  box.append(el("p", { class: "fine" }, "Arrives when the team lead next works. Once delivered, a message can't be taken back. See Your messages and decisions for when it's delivered, read and acted on."));
+  return box;
+}
+
 function stopControls(row) {
   const box = el("div", { class: "stop" });
   box.append(el("p", { class: "kick" }, "Stop this run"));
   if (row.stop.sent) {
-    box.append(el("p", { class: "plain" }, row.stop.sent === "now" ? "You stopped this run now. See Your decisions for what happened." : "You asked the team to stop after this step. See Your decisions for how far it got."));
+    box.append(el("p", { class: "plain" }, row.stop.sent === "now" ? "You stopped this run now. See Your messages and decisions for what happened." : "You asked the team to stop after this step. See Your messages and decisions for how far it got."));
     if (row.stop.sent === "now") return box;
   }
   const out = el("p", { class: "result", role: "status" });
@@ -489,11 +538,11 @@ function renderDecisions() {
     const steps = el("p", { class: "steps" });
     steps.textContent = ["sent", "delivered", "read", "acted_on"]
       .filter((k) => dcs.times[k])
-      .map((k) => `${WORD[k]} ${when(dcs.times[k], { noToday: true })}`)
-      .join(" · ");
+      .map((k) => `${WORD[k].replace(/ /g, "\u00a0")}\u00a0${when(dcs.times[k], { noToday: true }).replace(/ /g, "\u00a0")}`)
+      .join(" · ") + (!dcs.times.delivered && !dcs.problem ? " · not delivered yet: it arrives at the team lead's next step" : "");
     li.append(steps);
     if (dcs.acted_text) li.append(el("p", { class: "plain" }, `Acted on: ${dcs.acted_text}`));
-    if (dcs.problem) li.append(el("p", { class: "result bad" }, `Not used: ${dcs.problem}.`));
+    if (dcs.problem) li.append(el("p", { class: "result bad" }, dcs.problem.startsWith("Not delivered") ? `${dcs.problem}.` : `Not used: ${dcs.problem}.`));
     box.append(li);
   }
 }
@@ -655,6 +704,14 @@ function meter(label, value, cap, opts = {}) {
 
 function renderDetails() {
   const box = $("details");
+  const typing = document.activeElement?.id === "msg-text" ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  queueMicrotask(() => {
+    const ta = $("msg-text");
+    if (typing && ta) {
+      ta.focus();
+      ta.setSelectionRange(typing[0], typing[1]);
+    }
+  });
   clear(box);
   const d = view.details[selectedNode];
   if (!d) {
@@ -679,6 +736,7 @@ function renderDetails() {
   box.append(dl);
   if (d.kind === "run" && TALKBACK) {
     const row = view.runs.find((r) => `run:${r.id}` === selectedNode);
+    if (row && row.can_message) box.append(messageBox(row));
     if (row && (row.stop.can || row.stop.sent)) box.append(stopControls(row));
   }
   if (d.kind === "run" || d.kind === "agent" || d.kind === "task") {
