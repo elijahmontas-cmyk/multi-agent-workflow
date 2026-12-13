@@ -73,14 +73,14 @@ For each ready task, up to 2 at a time (send parallel calls in one message):
 Read `orchestration/reviews/<task_id>.json`. Go by the file, not the message. Set `last_review` in the mirror to its path.
 
 - **fail** with a finding that starts `cannot verify:`: don't retry. Ask the user how that criterion should be checked.
-- **fail**: before a retry, drop any finding that doesn't name an AC id, owned_files or verify. Those are outside the task. Give the new implementer only what's left.
+- **fail**: before a retry, drop any finding that doesn't name an AC id, a QB id from `orchestration/QUALITY_BAR.md`, owned_files or verify. Those are outside the task. Give the new implementer only what's left.
 - **pass**: mark the task `completed` with TaskUpdate. The TaskCompleted hook then runs `verify.sh` on the main checkout. If the hook blocks completion, the main checkout is failing outside this task's worktree. Log it in the mirror and ask the user. Otherwise set the mirror to `completed`. Its branch is ready to merge.
 - **fail**, and `attempts` is below 3: start a new implementer for the same task (step 3). Give it the exact `failing_log` from the review file and the previous handoff.
 - **fail** on the 3rd attempt: stop that task. Set the mirror to `blocked`, and put the built-in task back to `pending` with `metadata: {"blocked": true}`. Start nothing that depends on it. Let running implementers finish. Then ask the user, in a few lines: the task, its 3 attempts, the last failing log (by path) and the main finding.
 
 ### 6. Finish
 
-Run `npm run check-workflow -- --final --base <base branch>` and fix what it prints before you report. It checks each completed task's real branch: the head is the reviewed commit, the diff stays in owned_files, no test assertion was removed, and verify.sh passes in its worktree. The Stop hook (`.claude/hooks/stop-gate.sh`) runs the same check when you finish and sends you back once if it fails. Mention any problem you can't fix in the report.
+Run `npm run check-workflow -- --final --base <base branch>` and fix what it prints before you report. It checks each completed task's real branch: the head is the reviewed commit, the diff stays in owned_files, no test assertion was removed or test skipped, the worktree has nothing uncommitted, and verify.sh passes in its worktree. The Stop hook (`.claude/hooks/stop-gate.sh`) runs the same check when you finish and sends you back once if it fails. Mention any problem you can't fix in the report.
 
 If you stop early (a refusal, an error, a question), quote the error or refusal text exactly, say what you checked (for example the permission mode in your own startup), and label any cause the output doesn't show as a guess. Don't recommend a fix you haven't confirmed.
 

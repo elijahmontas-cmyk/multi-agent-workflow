@@ -1,7 +1,9 @@
 // check-workflow --final: the end-of-run gate. On top of checkWorkflow, it checks each task's
 // real branch instead of trusting the review file: the branch head is the reviewed commit, the
-// diff stays inside owned_files, no test assertion was removed, and verify.sh passes in the
-// task's worktree. It also requires every task to be finished (completed or blocked).
+// diff stays inside owned_files, no test assertion was removed and no test was skipped, the
+// worktree holds no uncommitted changes (so edits made by shell commands can't slip past), and
+// verify.sh passes in the task's worktree. It also requires every task to be finished
+// (completed or blocked).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -42,6 +44,8 @@ function owned(path: string, ownedFiles: readonly string[]): boolean {
 
 const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 const ASSERTION = /\b(assert|expect)\b/;
+/** test.skip(, it.only(, describe.todo(, xit(, t.skip(, and { skip: ... } or { todo: ... } options. */
+const SKIP = /\b(?:test|it|describe|suite|t)\.(?:skip|only|todo)\s*\(|\bx(?:it|test|describe)\s*\(|[{,]\s*(?:skip|todo|only)\s*:/;
 
 /** Tasks that may stay pending at the end: everything downstream of a blocked task. */
 function heldBack(tasks: readonly GraphTask[]): Set<string> {
@@ -120,19 +124,43 @@ export function checkFinal(root: string, opts: FinalOptions = {}): WorkflowRepor
     const diff = git(root, ["diff", "--unified=0", range]);
     if (diff.ok) {
       let file = "";
+      let added = "";
       const weakened = new Set<string>();
+      const skipped = new Set<string>();
       for (const line of diff.out.split("\n")) {
         if (line.startsWith("--- ")) file = line.replace(/^--- (a\/)?/, "");
+        else if (line.startsWith("+++ ")) added = line.replace(/^\+\+\+ (b\/)?/, "");
         else if (line.startsWith("-") && TEST_FILE.test(file) && ASSERTION.test(line)) weakened.add(file);
+        else if (line.startsWith("+") && TEST_FILE.test(added) && SKIP.test(line)) skipped.add(added);
       }
       if (weakened.size > 0) {
         add(id, `removes or changes test assertions in ${[...weakened].join(", ")}; a person must approve that`);
+      }
+      if (skipped.size > 0) {
+        add(id, `skips tests in ${[...skipped].join(", ")} (.skip, .only, .todo, or a skip or todo option); a person must approve that`);
       }
     }
 
     if (!t.worktree_path || !existsSync(t.worktree_path)) {
       add(id, `worktree ${t.worktree_path || "(none)"} does not exist, so verify.sh can't run`);
     } else {
+      // Run before verify.sh, whose install step may write files. Untracked files count too.
+      const status = spawnSync("git", ["-C", t.worktree_path, "status", "--porcelain", "-z", "--untracked-files=all"], { encoding: "utf8" });
+      if (status.status === 0) {
+        const handoff = `${ORCHESTRATION_DIR}/handoffs/${id}.md`;
+        // -z: "XY path" entries end in NUL; a rename's old path follows as its own entry.
+        const entries = (status.stdout ?? "").split("\0");
+        const dirty: string[] = [];
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          if (e.length < 4) continue;
+          if (e[0] === "R" || e[0] === "C") i++;
+          const p = e.slice(3);
+          if (p !== handoff) dirty.push(p);
+        }
+        dirty.sort();
+        if (dirty.length > 0) add(id, `worktree ${t.worktree_path} has uncommitted changes: ${dirty.join(", ")} (commit owned files; nothing else may change)`);
+      }
       const v = runVerify(t.worktree_path);
       if (v.status !== 0) add(id, `verify.sh fails in ${t.worktree_path}: ${v.output.split("\n")[0]}`);
     }
