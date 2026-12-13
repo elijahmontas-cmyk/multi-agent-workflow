@@ -11,7 +11,7 @@
 # fixed path once (open it in Claude Code after the first run) and it stays trusted.
 #
 #   Usage: evals/run.sh <task> [label]
-#   task:  a folder name under evals/tasks/ (goal.txt + accept.test.ts)
+#   task:  a folder name under evals/tasks/ (goal.txt, project.txt, accept.test.ts)
 #   label: free text kept with the result, for example "before PR 12" or "orchestrator on sonnet"
 #
 # Grading, all recorded:
@@ -19,7 +19,12 @@
 #   accept  the task's acceptance test, run against each completed task's worktree
 #   pass    gate and accept both pass, and the run didn't end in an error
 #
-# The run's orchestration/ artifacts are moved to evals/runs/<stamp>-<task>/ (gitignored), so the
+# Before the team starts, the run is opened in the copy's orchestration/run.json (source "eval",
+# the project from project.txt, the goal), so the event log tags every event with its run_id; it
+# is ended when the session exits.
+#
+# The run's orchestration/ artifacts (run.json and the event log in logs/ included) are moved to
+# evals/runs/<stamp>-<task>/ (gitignored), so the
 # next run starts clean. The home folder, user name and folder paths in those artifacts are
 # replaced with placeholders. The copy, its worktrees and branches are left in place; the script
 # prints how to remove them. Set CLAUDE_BIN to the claude binary if it isn't on PATH.
@@ -32,6 +37,7 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo" || exit 1
 dir="$repo/evals/tasks/$task"
 [[ -f "$dir/goal.txt" && -f "$dir/accept.test.ts" ]] || { echo "no task at $dir" >&2; exit 1; }
+[[ -f "$dir/project.txt" ]] || { echo "no project.txt in $dir" >&2; exit 1; }
 [[ ! -e orchestration/spec.md ]] || { echo "orchestration/spec.md exists: archive the last run first" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
@@ -40,6 +46,7 @@ stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 out="$repo/evals/runs/$stamp-$task"
 mkdir -p "$out"
 goal="$(cat "$dir/goal.txt")"
+project="$(tr -d '[:space:]' <"$dir/project.txt")"
 base="$(git rev-parse --abbrev-ref HEAD)"
 version="$(git rev-parse --short HEAD)"
 
@@ -56,12 +63,15 @@ git init -q -b "$base" && touch .git/eval-team-copy && git add -A &&
   git -c user.name=eval -c user.email=eval@localhost commit -qm "eval: team copy of $version without evals/tasks/ and audit/" || exit 1
 [[ -d "$repo/node_modules" ]] && { cp -c -R "$repo/node_modules" node_modules 2>/dev/null || cp -R "$repo/node_modules" node_modules; }
 
+run_id="$(CLAUDE_PROJECT_DIR="$copy" .claude/hooks/run-record.sh start --source eval --project "$project" --goal "$goal")" || exit 1
+
 "$claude" -p "Read orchestration/README.md and run the workflow for: $goal" \
   --agent orchestrator --permission-mode acceptEdits \
   --max-turns 80 --max-budget-usd 5 \
   --output-format stream-json --verbose >"$out/stream.jsonl" 2>"$out/stderr.txt"
 result="$(grep '"type":"result"' "$out/stream.jsonl" | tail -n 1)"
 results_count="$(grep -c '"type":"result"' "$out/stream.jsonl")"
+CLAUDE_PROJECT_DIR="$copy" .claude/hooks/run-record.sh end
 
 gate_out="$(npm run --silent check-workflow -- --final --base "$base" 2>&1)" && gate=pass || gate=fail
 printf '%s\n' "$gate_out" >"$out/gate.txt"
@@ -83,15 +93,17 @@ pass=false
 
 jq -cn \
   --arg date "$stamp" --arg task "$task" --arg label "$label" --arg version "$version" \
+  --arg run_id "$run_id" --arg project "$project" \
   --arg gate "$gate" --arg accept "$accept" --argjson pass "$pass" \
   --argjson results "$results_count" --argjson r "${result:-null}" \
-  '{date: $date, task: $task, label: $label, version: $version, pass: $pass, gate: $gate, accept: $accept,
+  '{date: $date, task: $task, label: $label, version: $version, run_id: $run_id, project: $project,
+    pass: $pass, gate: $gate, accept: $accept,
     results_in_stream: $results, is_error: $r.is_error, turns: ($r.num_turns // null),
     cost_usd: ($r.total_cost_usd // null), models: (($r.modelUsage // {}) | keys)}' >>"$repo/evals/results.jsonl"
 tail -n 1 "$repo/evals/results.jsonl"
 
 # Move this run's artifacts out of the way (nothing is deleted).
-for f in spec.md handoffs reviews; do
+for f in spec.md handoffs reviews run.json logs; do
   [[ -e "orchestration/$f" ]] && mv "orchestration/$f" "$out/"
 done
 cp orchestration/task-graph.json "$out/" && git checkout -- orchestration/task-graph.json

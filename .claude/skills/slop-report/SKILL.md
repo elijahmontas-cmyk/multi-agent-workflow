@@ -11,6 +11,16 @@ The bad output is: $ARGUMENTS
 
 If no link or path was given, ask for one and stop.
 
+## 0. Open the run
+
+This work belongs to the audit lane, not to a product. Record it as its own run, so the event log keeps its events apart:
+
+```
+.claude/hooks/run-record.sh start --source interactive --project audit --goal "/slop-report"
+```
+
+If it says another run is still open, stop and ask the owner whether to end that run first. Don't end it yourself.
+
 ## 1. Read it
 
 - Read the output as it is.
@@ -75,7 +85,8 @@ Add a test that fails before the fix and passes after it. For an instruction-onl
 6. If the fix touches `.claude/agents/`, `.claude/hooks/`, `.claude/settings.json` or `orchestration/`, the description says that the eval set must be rerun before merge, as `evals/README.md` describes. Give the rerun's likely cost (about $0.50 to $1 per task per run), and ask the owner before spending it.
 7. If pushing is not possible here, save the commit with `git format-patch` and say where it is.
 8. Never merge.
-9. Reply with:
+9. End the run: `.claude/hooks/run-record.sh end`.
+10. Reply with:
    - the pull request link or patch path
    - the new eval case folder
    - one line on the trace

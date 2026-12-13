@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { PROJECTS } from "../src/run.ts";
 
 const tasksDir = join(import.meta.dirname, "../evals/tasks");
 // evals/run.sh deletes evals/tasks/ from the copy of the repo the team works in, so the graders'
@@ -23,6 +24,16 @@ test("every eval task has what evals/run.sh needs: a one-line goal and an accept
     assert.equal(lines.length, 1, `${t}: goal.txt must be one line`);
     assert.ok(lines[0].length > 0, `${t}: goal.txt is empty`);
     assert.match(readFileSync(accept, "utf8"), /process\.env\.EVAL_ROOT/, `${t}: accept.test.ts doesn't read EVAL_ROOT`);
+  }
+});
+
+test("every eval task names the product project its run is recorded under", { skip: hidden }, () => {
+  const products = PROJECTS.filter((p) => p !== "audit");
+  for (const t of tasks) {
+    const file = join(tasksDir, t, "project.txt");
+    assert.ok(existsSync(file), `${t}: no project.txt (evals/run.sh needs it)`);
+    const project = readFileSync(file, "utf8").trim();
+    assert.ok((products as string[]).includes(project), `${t}: project.txt says "${project}", not one of ${products.join(", ")}`);
   }
 });
 

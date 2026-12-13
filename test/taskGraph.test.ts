@@ -46,6 +46,18 @@ test("started statuses need an attempt, and review needs branch and worktree", (
   assert.ok(msgs.includes("T1: status review needs worktree_path"));
 });
 
+test("review and completed need the implementer's agent_id, which event-log.sh records", () => {
+  for (const status of ["review", "completed"]) {
+    const t = graphTask({ status, attempts: 1, agent_id: "", branch: "b", worktree_path: "/w", artifact_path: "h.md", last_review: "r.json" });
+    assert.ok(messages([t]).includes(`T1: status ${status} needs agent_id`), status);
+  }
+  assert.ok(!messages([graphTask({ status: "in_progress", attempts: 1, agent_id: "" })]).some((m) => m.includes("agent_id")),
+    "an implementer that hasn't copied its handoff yet has no agent_id");
+  const old = graphTask();
+  delete old.agent_id;
+  assert.ok(messages([{ ...old, builtin_task_id: "1" }]).includes("T1: agent_id must be a string"));
+});
+
 test("a task cannot start before its dependency is completed", () => {
   const t2 = graphTask({ task_id: "T2", owned_files: ["b.ts"], depends_on: ["T1"], status: "in_progress", attempts: 1 });
   assert.ok(messages([graphTask(), t2]).includes("T2: status in_progress but its dependency T1 is pending"));

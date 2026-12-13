@@ -1,7 +1,7 @@
 {
   "schema": {
     "task_id": "T1",
-    "builtin_task_id": "1",
+    "agent_id": "a5ab2f7662503eaf3",
     "title": "Short imperative title",
     "assigned_agent": "implementer",
     "status": "pending | in_progress | blocked | review | completed",

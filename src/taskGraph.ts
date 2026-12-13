@@ -11,7 +11,8 @@ export const MAX_ATTEMPTS = 3;
 
 export interface GraphTask {
   task_id: string;
-  builtin_task_id: string;
+  /** The implementer working on the task, set by .claude/hooks/event-log.sh when it starts. */
+  agent_id: string;
   title: string;
   assigned_agent: string;
   status: Status;
@@ -26,7 +27,7 @@ export interface GraphTask {
 
 const STRING_FIELDS = [
   "task_id",
-  "builtin_task_id",
+  "agent_id",
   "title",
   "assigned_agent",
   "artifact_path",
@@ -112,7 +113,7 @@ export function checkTaskGraph(data: unknown, file = "task-graph.json"): GraphRe
       add(`status ${t.status} needs at least 1 attempt`, id);
     }
     if (t.status === "review" || t.status === "completed") {
-      for (const f of ["branch", "worktree_path", "artifact_path"] as const) {
+      for (const f of ["agent_id", "branch", "worktree_path", "artifact_path"] as const) {
         if (t[f] === "") add(`status ${t.status} needs ${f}`, id);
       }
     }

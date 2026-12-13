@@ -6,6 +6,7 @@ export * from "./final.ts";
 export * from "./issues.ts";
 export * from "./paths.ts";
 export * from "./review.ts";
+export * from "./run.ts";
 export * from "./spec.ts";
 export * from "./taskGraph.ts";
 export * from "./workflow.ts";

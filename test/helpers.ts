@@ -38,7 +38,7 @@ export function graphTask(overrides: Record<string, unknown> = {}): Record<strin
   const id = (overrides.task_id as string | undefined) ?? "T1";
   return {
     task_id: id,
-    builtin_task_id: "",
+    agent_id: "a0b1c2d3e4f5a6b7c",
     title: "Add slugify",
     assigned_agent: "implementer",
     status: "pending",
@@ -49,6 +49,19 @@ export function graphTask(overrides: Record<string, unknown> = {}): Record<strin
     worktree_path: "",
     attempts: 0,
     last_review: "",
+    ...overrides,
+  };
+}
+
+/** A run.json as .claude/hooks/run-record.sh writes it, with the project and goal set. */
+export function run(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    run_id: "20261213T010227Z-0a1b2c",
+    project: "subscriber-website",
+    goal: "Add slugify and truncate.",
+    source: "eval",
+    started_at: "2026-12-13T01:02:27Z",
+    ended_at: "",
     ...overrides,
   };
 }

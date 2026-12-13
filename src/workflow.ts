@@ -1,10 +1,11 @@
-// Checks every orchestration artifact in a repo together: spec.md, task-graph.json,
+// Checks every orchestration artifact in a repo together: run.json, spec.md, task-graph.json,
 // reviews/*.json and the handoffs they point to.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Issue } from "./issues.ts";
 import { checkReview, type Review } from "./review.ts";
+import { checkRun } from "./run.ts";
 import { checkSpec, parseSpec, type ParsedSpec } from "./spec.ts";
 import { checkGraphAgainstSpec, checkTaskGraph, MAX_ATTEMPTS, type GraphTask } from "./taskGraph.ts";
 
@@ -29,11 +30,24 @@ function readJson(path: string, file: string, issues: Issue[]): unknown {
   }
 }
 
-/** Checks the orchestration artifacts under `root` (the repo's main checkout). */
-export function checkWorkflow(root: string): WorkflowReport {
+/**
+ * Checks the orchestration artifacts under `root` (the repo's main checkout). With `final`,
+ * run.json must exist and name its project and goal (the end-of-run gate, src/final.ts).
+ */
+export function checkWorkflow(root: string, final = false): WorkflowReport {
   const issues: Issue[] = [];
   const rel = (name: string): string => `${ORCHESTRATION_DIR}/${name}`;
   const abs = (relPath: string): string => join(root, relPath);
+
+  // run.json: written at run start by .claude/hooks/run-record.sh (gitignored, so absent in a
+  // plain checkout).
+  const runFile = rel("run.json");
+  if (existsSync(abs(runFile))) {
+    const data = readJson(abs(runFile), runFile, issues);
+    if (data !== undefined) issues.push(...checkRun(data, runFile, final));
+  } else if (final) {
+    issues.push({ file: runFile, message: "missing: every run is recorded in run.json (.claude/hooks/run-record.sh)" });
+  }
 
   // spec.md
   const specFile = rel("spec.md");
