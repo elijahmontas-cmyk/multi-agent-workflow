@@ -23,7 +23,8 @@
 # the project from project.txt, the goal), so the event log tags every event with its run_id; it
 # is ended when the session exits.
 #
-# The run's orchestration/ artifacts (run.json and the event log in logs/ included) are moved to
+# The run's orchestration/ artifacts (run.json, the event log in logs/ and the message log in
+# messages/ included) are moved to
 # evals/runs/<stamp>-<task>/ (gitignored), so the
 # next run starts clean. The home folder, user name and folder paths in those artifacts are
 # replaced with placeholders. The copy, its worktrees and branches are left in place; the script
@@ -103,7 +104,7 @@ jq -cn \
 tail -n 1 "$repo/evals/results.jsonl"
 
 # Move this run's artifacts out of the way (nothing is deleted).
-for f in spec.md handoffs reviews run.json logs; do
+for f in spec.md handoffs reviews run.json logs messages; do
   [[ -e "orchestration/$f" ]] && mv "orchestration/$f" "$out/"
 done
 cp orchestration/task-graph.json "$out/" && git checkout -- orchestration/task-graph.json
