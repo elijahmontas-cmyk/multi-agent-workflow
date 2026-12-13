@@ -34,6 +34,9 @@ let lastHeard = 0;
 let connected = false;
 let showAllActivity = false;
 const ACTIVITY_SHOWN = 8;
+const TOKEN = document.querySelector('meta[name="dashboard-token"]')?.getAttribute("content") || "";
+const TALKBACK = document.querySelector('meta[name="dashboard-talkback"]')?.getAttribute("content") === "on" && TOKEN !== "";
+let sending = false;
 const seenAlerts = new Set(JSON.parse(sessionStorage.getItem("seen-alerts") || "[]"));
 
 // ---------- small helpers ----------
@@ -159,11 +162,14 @@ function renderLive() {
 function renderAlerts() {
   const alerts = view.alerts || [];
   document.title = alerts.length ? `(${alerts.length}) Your agent team` : "Your agent team";
+  // A toast whose alert is over (answered, fixed) goes away by itself.
+  const live = new Set(alerts.map((a) => a.id));
+  for (const t of $("toasts").querySelectorAll(".toast[data-alert]")) if (!live.has(t.dataset.alert)) t.remove();
   for (const a of alerts) {
     if (seenAlerts.has(a.id)) continue;
     seenAlerts.add(a.id);
     const st = a.kind === "needs_you" ? "needs_you" : "failed";
-    const t = el("div", { class: `toast ${STATUS[st][2]}`, role: "status" });
+    const t = el("div", { class: `toast ${STATUS[st][2]}`, role: "status", "data-alert": a.id });
     t.append(ring(st, "sm"), el("span", {}, a.text));
     const close = el("button", { type: "button", "aria-label": "Dismiss" }, "✕");
     close.addEventListener("click", () => t.remove());
@@ -250,8 +256,9 @@ function queueCard(item, reference) {
   const a = el("article", { class: `req${reference ? "" : " live-item"}` });
   const rq = el("div", { class: "rq" });
   rq.append(el("b", {}, `${item.who} · ${item.run_name}`), el("span", {}, item.title), el("small", {}, `asked ${when(item.asked_at)}${reference ? " · run ended, no answer needed" : ""}`));
+  if (item.waiting_until) rq.append(el("small", { class: "wait" }, `Still waiting for you. The run pauses at ${when(item.waiting_until, { noToday: true })} without an answer.`));
   const ra = el("div", { class: "ra" });
-  const btn = el("button", { type: "button", class: `btn${reference ? " ghost" : ""}` }, reference ? "View" : "Review");
+  const btn = el("button", { type: "button", class: `btn${reference ? " ghost" : ""}` }, reference ? "View" : item.answer && TALKBACK ? "Answer" : "Review");
   btn.addEventListener("click", () => openReview(item));
   ra.append(riskBadge(item.risk), btn);
   a.append(rq, ra);
@@ -298,17 +305,199 @@ function openReview(item) {
     ...(item.practice ? [] : [["If you don't", item.if_not]]),
   ]) dl.append(el("dt", {}, k), el("dd", {}, v));
   d.append(dl);
-  if (item.questions.length) {
+  if (item.questions.length && !(item.answer && TALKBACK)) {
     d.append(el("p", { class: "kick" }, `The ${item.who.toLowerCase()}'s ${plural(item.questions.length, "question")}, in their words`));
     const ol = el("ol", { class: "qlist" });
     for (const q of item.questions) ol.append(el("li", {}, q.text.replace(/`/g, "")));
     d.append(ol);
   }
-  d.append(el("p", { class: "later" }, item.practice ? "In your own runs, this is where you'll answer: accept, change, reply or decline." : "Answering from this page comes in the next update. For now, answer the team lead in Claude."));
+  if (item.waiting_until) d.append(el("p", { class: "wait" }, `Still waiting for you. The run pauses at ${when(item.waiting_until, { noToday: true })} if there's no answer by then.`));
+  if (item.practice) d.append(el("p", { class: "later" }, "In your own runs, this is where you answer: approve, change, reply or decline."));
+  else if (item.answer && TALKBACK) d.append(answerForm(item));
+  else if (item.answer) d.append(el("p", { class: "later" }, "Answering is turned off on this dashboard (it was started with --watch-only). Answer the team lead in Claude."));
+  else if (item.id.startsWith("msg:")) d.append(el("p", { class: "later" }, "The run has ended, so an answer can't reach it now."));
+  else d.append(el("p", { class: "later" }, "Tell the team lead what to do in Claude."));
   d.hidden = false;
   $("scrim").hidden = false;
   x.focus();
 }
+// ---------- talking back ----------
+
+async function post(path, body) {
+  try {
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN }, body: JSON.stringify(body) });
+    let out = {};
+    try {
+      out = await res.json();
+    } catch {
+      out = {};
+    }
+    return res.ok && out.ok ? { ok: true, text: out.said || "Recorded." } : { ok: false, text: out.error || `The dashboard answered ${res.status}.` };
+  } catch {
+    return { ok: false, text: "Couldn't reach the dashboard. Nothing was sent." };
+  }
+}
+
+/** A confirmation dialog: resolves true only when the owner clicks the named action. */
+function confirmBox(title, lines, yes) {
+  const dlg = $("confirm");
+  $("confirm-h").textContent = title;
+  const body = $("confirm-body");
+  clear(body);
+  for (const l of lines) body.append(el("p", {}, l));
+  $("confirm-yes").textContent = yes;
+  $("confirm-yes").className = /^(Stop now|Decline)$/.test(yes) ? "btn danger" : "btn";
+  return new Promise((done) => {
+    const finish = (v) => {
+      $("confirm-yes").onclick = null;
+      $("confirm-no").onclick = null;
+      dlg.onclose = null;
+      if (dlg.open) dlg.close();
+      done(v);
+    };
+    $("confirm-yes").onclick = () => finish(true);
+    $("confirm-no").onclick = () => finish(false);
+    dlg.onclose = () => finish(false);
+    dlg.showModal();
+    $("confirm-no").focus();
+  });
+}
+
+function answerForm(item) {
+  const a = item.answer;
+  const f = el("div", { class: "answer" });
+  f.append(el("p", { class: "kick" }, a.kind === "review_request" ? "Your decision" : "Your answer"));
+  let picked = a.default || a.options[0]?.label || "";
+  if (a.options.length) {
+    const fs = el("fieldset", { class: "opts" });
+    fs.append(el("legend", {}, "Options the team proposed"));
+    a.options.forEach((o, i) => {
+      const id = `opt-${i}`;
+      const lab = el("label", { for: id });
+      const r = el("input", { type: "radio", name: "opt", id, value: o.label });
+      r.checked = o.label === picked;
+      r.addEventListener("change", () => (picked = o.label));
+      const words = el("span");
+      words.append(el("b", {}, o.label + (o.label === a.default ? " (the team's choice)" : "")), document.createTextNode(o.effect ? ` · ${o.effect}` : ""));
+      lab.append(r, words);
+      fs.append(lab);
+    });
+    f.append(fs);
+  }
+  const ta = el("textarea", { id: "ans-text", rows: "3", maxlength: "3000", "aria-label": "Your words" });
+  ta.placeholder = a.kind === "review_request" ? "Type the change you want here, then click Approve with a change. Or add a reason to Decline." : "Type an answer here, then click Reply in my own words. Or add a note to your choice or your Decline.";
+  f.append(ta);
+  const out = el("p", { class: "result", role: "status" });
+  const row = el("div", { class: "actions" });
+  const say = (r) => {
+    out.textContent = r.text;
+    out.className = `result ${r.ok ? "ok" : "bad"}`;
+  };
+  const send = async (decision, extra, ask) => {
+    if (sending) return;
+    if (ask && !(await confirmBox(ask.title, ask.lines, ask.yes))) return;
+    sending = true;
+    for (const b of row.querySelectorAll("button")) b.disabled = true;
+    const r = await post("/api/reply", { run_id: a.run_id, request_id: a.request_id, decision, ...extra });
+    sending = false;
+    for (const b of row.querySelectorAll("button")) b.disabled = false;
+    say(r);
+    if (r.ok) {
+      // Answered: no second answer from this panel, and the team is no longer waiting on it.
+      row.remove();
+      ta.remove();
+      f.querySelector("fieldset")?.setAttribute("disabled", "");
+      $("drawer").querySelector(".wait")?.remove();
+    }
+  };
+  const text = () => ta.value.trim();
+  const runLine = `Run: ${item.run_name}. Request: ${item.title}`;
+  if (a.kind === "review_request") {
+    const ok = el("button", { type: "button", class: "btn" }, "Approve");
+    ok.addEventListener("click", () => send("approve", { text: text() }, { title: "Approve this?", lines: [runLine, `What changes: ${item.what_changes}`], yes: "Approve" }));
+    const ch = el("button", { type: "button", class: "btn ghost" }, "Approve with a change");
+    ch.addEventListener("click", () => (text() ? send("edit", { edited: text() }) : say({ ok: false, text: "Write the change in the box first." })));
+    row.append(ok, ch);
+  } else {
+    const ok = el("button", { type: "button", class: "btn" }, "Send my choice");
+    ok.addEventListener("click", () => {
+      if (!picked) return text() ? send("reply", { text: text() }) : say({ ok: false, text: "Pick an option or write an answer first." });
+      if (picked === a.default) send("approve", { text: text() });
+      else send("edit", { edited: picked, text: text() });
+    });
+    const rp = el("button", { type: "button", class: "btn ghost" }, "Reply in my own words");
+    rp.addEventListener("click", () => (text() ? send("reply", { text: text() }) : say({ ok: false, text: "Write your answer in the box first." })));
+    row.append(ok, rp);
+  }
+  const no = el("button", { type: "button", class: "btn ghost danger" }, "Decline");
+  no.addEventListener("click", () => send("decline", { text: text() }, { title: "Decline this?", lines: [runLine, "The team won't do it. Your reason, if you wrote one, goes with it."], yes: "Decline" }));
+  no.title = "The team won't do it, and is told so with your reason.";
+  row.append(no);
+  f.append(row, out);
+  f.append(el("p", { class: "fine" }, "Your decision is recorded first, then handed to the team lead at its next step. If the team moves on before then, it isn't used, and this page says so."));
+  return f;
+}
+
+function stopControls(row) {
+  const box = el("div", { class: "stop" });
+  box.append(el("p", { class: "kick" }, "Stop this run"));
+  if (row.stop.sent) {
+    box.append(el("p", { class: "plain" }, row.stop.sent === "now" ? "You stopped this run now. See Your decisions for what happened." : "You asked the team to stop after this step. See Your decisions for how far it got."));
+    if (row.stop.sent === "now") return box;
+  }
+  const out = el("p", { class: "result", role: "status" });
+  const btns = el("div", { class: "actions" });
+  const go = async (mode, ask) => {
+    if (sending || !(await confirmBox(ask.title, ask.lines, ask.yes))) return;
+    sending = true;
+    for (const b of btns.querySelectorAll("button")) b.disabled = true;
+    const r = await post("/api/stop", { run_id: row.id, mode, confirmed: true });
+    sending = false;
+    for (const b of btns.querySelectorAll("button")) b.disabled = false;
+    out.textContent = r.text;
+    out.className = `result ${r.ok ? "ok" : "bad"}`;
+  };
+  if (row.stop.sent !== "after_step") {
+    const after = el("button", { type: "button", class: "btn ghost" }, "Stop after this step");
+    after.addEventListener("click", () =>
+      go("after_step", { title: "Stop after this step?", lines: [`Run: ${row.name}.`, "The team lead finishes the step it is on, says where the work got to, and ends the run."], yes: "Stop after this step" }),
+    );
+    btns.append(after);
+  }
+  const now = el("button", { type: "button", class: "btn danger" }, "Stop now");
+  if (!row.stop.can_now) {
+    now.disabled = true;
+    now.title = "This run didn't record its process, so it can't be stopped from here.";
+  }
+  now.addEventListener("click", () =>
+    go("now", { title: "Stop now?", lines: [`Run: ${row.name}.`, "This interrupts what the team is doing right now. Work in progress may be left unfinished."], yes: "Stop now" }),
+  );
+  btns.append(now);
+  box.append(btns, out);
+  return box;
+}
+
+function renderDecisions() {
+  const list = view.decisions || [];
+  $("decisions-card").hidden = list.length === 0;
+  const box = $("decisions");
+  clear(box);
+  const WORD = { sent: "Sent", delivered: "Delivered", read: "Read", acted_on: "Acted on" };
+  for (const dcs of list) {
+    const li = el("li");
+    li.append(el("b", {}, dcs.text), el("small", {}, dcs.run_name));
+    const steps = el("p", { class: "steps" });
+    steps.textContent = ["sent", "delivered", "read", "acted_on"]
+      .filter((k) => dcs.times[k])
+      .map((k) => `${WORD[k]} ${when(dcs.times[k], { noToday: true })}`)
+      .join(" · ");
+    li.append(steps);
+    if (dcs.acted_text) li.append(el("p", { class: "plain" }, `Acted on: ${dcs.acted_text}`));
+    if (dcs.problem) li.append(el("p", { class: "result bad" }, `Not used: ${dcs.problem}.`));
+    box.append(li);
+  }
+}
+
 function closeReview() {
   openItem = null;
   $("drawer").hidden = true;
@@ -488,6 +677,10 @@ function renderDetails() {
   if (d.ended_at) rows.push(["Ended", when(d.ended_at)]);
   for (const [k, v] of rows) dl.append(el("dt", {}, k), el("dd", {}, v));
   box.append(dl);
+  if (d.kind === "run" && TALKBACK) {
+    const row = view.runs.find((r) => `run:${r.id}` === selectedNode);
+    if (row && (row.stop.can || row.stop.sent)) box.append(stopControls(row));
+  }
   if (d.kind === "run" || d.kind === "agent" || d.kind === "task") {
     const m = el("div", { class: "meters" });
     const c = d.cost;
@@ -560,13 +753,23 @@ function render() {
   renderMap();
   renderRuns();
   renderDetails();
+  renderDecisions();
   renderActivity();
   renderAlerts();
   renderLive();
   if (openItem) {
+    // Rebuild the open panel only when its request changed, so a half-typed answer survives updates.
     const again = [...view.inbox, ...view.reference].find((i) => i.id === openItem.id);
-    if (again) openReview(again);
-    else closeReview();
+    if (!again) {
+      if (!openItem.answer) closeReview();
+      else {
+        const note = $("drawer").querySelector(".result");
+        if (note && !note.classList.contains("ok")) {
+          note.textContent = "This request is no longer waiting: it was answered, changed, or the team moved on.";
+          note.className = "result bad";
+        }
+      }
+    } else if (JSON.stringify(again) !== JSON.stringify(openItem) && !$("drawer").querySelector("textarea")?.value) openReview(again);
   }
 }
 
@@ -591,7 +794,7 @@ for (const b of document.querySelectorAll("[data-source]"))
 for (const b of document.querySelectorAll("[data-theme]")) b.addEventListener("click", () => setTheme(b.dataset.theme));
 $("scrim").addEventListener("click", closeReview);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && openItem) closeReview();
+  if (e.key === "Escape" && openItem && !$("confirm").open) closeReview();
 });
 
 setTheme(params.get("theme") || localStorage.getItem("theme") || "light");

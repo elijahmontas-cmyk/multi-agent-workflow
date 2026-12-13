@@ -125,23 +125,23 @@ Every field and event below was checked against the docs (https://code.claude.co
 - **Synchronous, with a timeout:** registered without `async` (`SubagentStop` and `Stop` timeout 30 s, `SessionEnd` 10 s), because under `claude -p` async hooks still running at teardown are cancelled. It took 0.54 s on the largest saved transcript (41 MB).
 - **Not used:** the status line's `cost.total_cost_usd` (only in an interactive terminal); OpenTelemetry `claude_code.api_request` events (they need a collector; a console-exporter probe printed nothing under `-p`); the `cost-state` line at the end of a transcript (undocumented).
 
-## Process id (`run-record.sh`, phase 2; used in phase 4)
+## Process id (`run-record.sh`, phase 2; used by Stop now in phase 3)
 
 - **Source (observed):** a hook's parent process is the Claude Code process of the session. In probes, `$PPID` in every hook under `claude -p` was the pid of `claude`. The docs don't expose a pid.
 - **Hook change:** `run-record.sh --hook` at the lead's SessionStart writes `pid`, `pid_started` (`ps -o lstart=`) and `pid_command` (`ps -o comm=`) to `run.json`. If the parent is a shell (`sh`, `bash`, `zsh`, `dash`), it walks up to 3 levels to the process above it.
-- **Use:** phase 4 signals a run only when all three still match the live process, so a reused pid is never signalled.
+- **Use:** Stop now (`src/dashboard/talkback.ts`) signals SIGINT only when the run is yours and open, `ps` shows the same start time and command for that pid, and the command's name is `claude`, so a reused pid is never signalled.
 
 ## Pending requests
 
-- **Source:** the run's message log, `orchestration/messages/<run_id>.jsonl` (`dashboard/MESSAGES.md`). Phase 2 only reads it; nothing writes it until phase 3. Events with `v` above 1 are skipped and counted.
-- **Pending:** a `question` or `review_request`, the newest revision of its thread, with no `reply` referring to it, and not expired. Expired: its task's status or attempts, or the plan's first line, changed since it was asked (`task_state`).
+- **Source:** the run's message log, `orchestration/messages/<run_id>.jsonl` (`dashboard/MESSAGES.md`). From phase 3, `.claude/hooks/message.sh` writes it. Events with `v` above 1 are skipped and counted.
+- **Pending:** a `question` or `review_request`, the newest revision of its thread, with no valid `reply` (one naming its revision and `body_hash`, given under the same `task_state`), and not expired. The rules are in `src/dashboard/messages.ts`, and `deliver.sh` applies the same ones in jq. Expired: its task's status or attempts, or the plan's first line, changed since it was asked (`task_state`).
 - **Risk:** from `body.action` and `body.risk`, by the fixed rule in `docs/dashboard-standards.md` ("Risk badges").
 
 ## The four questions from phase 1
 
 1. **How `--max-turns` counts a turn.** Not documented. Observed: `num_turns` is the number of `user` lines in the lead's transcript (the prompt and each tool result), on all 9 saved runs. Subagents' turns don't count. Tested in `test/usage.test.ts`.
 2. **Whether `$PPID` is the Claude process in the desktop app.** Still open. The docs say hooks run in the desktop app, but don't describe its processes. It was observed only for `claude -p` (`$PPID` was `claude`). `run.json` records `pid_command`, so the first interactive run on the desktop app shows what the parent is. Phase 4 must check that before it sends any signal.
-3. **How long a Stop hook can wait.** Command hooks time out after 600 s by default, and a hook's `timeout` field changes that (documented). No maximum is documented. A Stop hook that waited 70 s worked in the phase 1 probe. Phase 3 needs a longer wait for an answer; it will be probed there.
+3. **How long a Stop hook can wait.** Command hooks time out after 600 s by default, and a hook's `timeout` field changes that (documented). No maximum is documented. A Stop hook that waited 70 s worked in the phase 1 probe. Phase 3 waits up to 1500 s under an 1800 s timeout (`deliver.sh`).
 4. **The 1.5 s SessionEnd timeout.** Documented: SessionEnd hooks share a 1.5 s budget, raised to the highest `timeout` among them, up to 60 s. `usage.sh` sets 10 s, and took 0.54 s on the largest saved transcript. The `Stop` line after the lead's last turn already holds the final total, so a SessionEnd line cut short loses nothing.
 
 ## Teams mode

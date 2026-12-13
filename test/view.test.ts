@@ -197,8 +197,8 @@ test("a question from your own run needs you: inbox, waiting count, alert, and t
 
 test("a request stops waiting once it is answered, or once its task moved on", () => {
   const replied = view(liveRepo({ tasks: [task], messages: [
-    question("m1", { summary: "Which name?", action: "change_code" }),
-    { v: 1, id: "r1", ts: "2026-12-13T15:06:00Z", type: "reply", from: { role: "owner" }, refers_to: { id: "m1", revision: 1, body_hash: "" }, body: { text: "trim" } },
+    question("m1", { summary: "Which name?", action: "change_code", revision: 1, body_hash: "h1" }),
+    { v: 1, id: "r1", ts: "2026-12-13T15:06:00Z", type: "reply", from: { role: "owner" }, thread: "m1", task_id: "T1", task_state: { status: "in_progress", attempts: 1, spec: "READY" }, refers_to: { id: "m1", revision: 1, body_hash: "h1" }, body: { decision: "reply", text: "trim" } },
   ] }));
   assert.equal(replied.inbox.length, 0);
   const moved = view(liveRepo({ tasks: [{ ...task, attempts: 2 }], messages: [question("m1", { summary: "Which name?", action: "change_code" })] }));

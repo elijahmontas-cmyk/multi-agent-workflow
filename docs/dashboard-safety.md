@@ -1,5 +1,7 @@
 # Dashboard safety plan
 
+Status: built in phase 3. Every rule's test is in `test/talkback.test.ts` (rules 3 to 9), `test/dashboard.test.ts` (1, 2 and 10) and `test/settings.test.ts`.
+
 The dashboard runs on the owner's Mac mini and, from phase 3, can change what the team does. These rules keep it reachable only from that Mac, keep every change on the record, and keep page input from ever becoming a command. Each rule has a test that must fail when the rule is broken.
 
 | # | Rule | How | Test (must be rejected) |
@@ -19,4 +21,6 @@ The dashboard runs on the owner's Mac mini and, from phase 3, can change what th
 
 - **No remote access.** Tunnels, port forwarding and phone access are out of scope. Any of them would need real login and TLS, and would be a separate decision.
 - **Confirmation for anything with an effect:** stop, decline, and approving a review. The dialog names the run, the task and the effect, in the owner's words.
-- **Turning it off:** talk-back can be turned off with one setting, which makes the page watch-only again.
+- **Turning it off:** `npm run dashboard -- --watch-only` turns talk-back off: no token is written, the page shows no controls, and every POST gets 403.
+- **Only your own runs:** answers and stops are accepted only for your current interactive run (`source` `interactive`). Practice runs stay watch-only.
+- **The token** is in `~/.agent-dashboard/token` (folder 0700, file 0600), new each time the server starts.

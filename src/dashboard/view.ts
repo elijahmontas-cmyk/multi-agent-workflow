@@ -4,6 +4,7 @@
 
 import type { LogEvent, MessageEvent, RunData, TaskEntry } from "./load.ts";
 import { agentsOf, agentStatus, isRunning, runStatus, taskStatus, type Agent, type Source } from "./graph.ts";
+import { movedOn, ownerProgress, replyProblem, requests, requestState, type OwnerState } from "./messages.ts";
 
 /** The six statuses of the standards, section 2. */
 export type Status = "not_started" | "working" | "passed" | "failed" | "needs_you" | "stopped";
@@ -83,6 +84,40 @@ export interface InboxItem {
   questions: Question[];
   /** For a practice item: why nothing waits on it. */
   note: string;
+  /** Set when the owner can answer it from the page: a request from the team in a run of yours that is still open. */
+  answer: Answer | null;
+  /** When the team stops waiting for this answer and the run pauses, if it said so. */
+  waiting_until: string;
+}
+
+export interface Answer {
+  run_id: string;
+  request_id: string;
+  kind: "question" | "review_request";
+  options: { label: string; effect: string }[];
+  default: string;
+}
+
+/** One decision of the owner's (an answer or a stop) and how far it got. */
+export interface Decision {
+  id: string;
+  run_id: string;
+  run_name: string;
+  ts: string;
+  text: string;
+  state: OwnerState;
+  times: Partial<Record<OwnerState, string>>;
+  acted_text: string;
+  /** Why the team won't get it, for an answer to a request that changed or moved on. */
+  problem: string;
+}
+
+export interface StopControl {
+  /** Open, your own, and the page talks back: the stop buttons show. */
+  can: boolean;
+  /** "Stop now" also needs the run's recorded process. */
+  can_now: boolean;
+  sent: "" | "after_step" | "now";
 }
 
 export interface Details {
@@ -123,6 +158,7 @@ export interface RunRow {
   cost: Money | null;
   turns: number | null;
   map: MapNode[];
+  stop: StopControl;
 }
 
 export interface ActivityItem {
@@ -153,6 +189,7 @@ export interface View {
   details: Record<string, Details>;
   activity: ActivityItem[];
   alerts: Alert[];
+  decisions: Decision[];
 }
 
 export interface ViewOptions {
@@ -172,6 +209,8 @@ const q = (s: string) => `“${s}”`;
 const money = (v: number) => (Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const cap1 = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/** Ends a sentence with a period, unless it already ends in . ? or !. */
+const end = (s: string) => (/[.?!]["”]?$/.test(s) ? s : `${s}.`);
 const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
 
 /** A task title without test-runner jargon ("and node:test tests"). */
@@ -227,21 +266,11 @@ const runTurns = (r: RunData) => r.result?.turns ?? r.usage.run?.turns ?? null;
 
 /** Requests from the team still waiting: no reply to the newest revision, not expired. */
 export function pendingRequests(r: RunData): MessageEvent[] {
-  const requests = r.messages.filter((m) => m.type === "question" || m.type === "review_request");
-  const newest = new Map<string, MessageEvent>();
-  for (const m of requests) newest.set(m.thread, m); // file order: later wins
-  const replied = new Set(r.messages.filter((m) => m.type === "reply" && m.refers_to).map((m) => m.refers_to?.id ?? ""));
-  return [...newest.values()].filter((m) => !replied.has(m.id) && !expired(r, m));
+  return requests(r).filter((m) => requestState(r, m) === "waiting");
 }
 
 /** Expired: the task's status or attempts, or the plan's first line, moved on since it was asked. */
-export function expired(r: RunData, m: MessageEvent): boolean {
-  if (m.task_state.spec && r.plan.status && m.task_state.spec !== r.plan.status) return true;
-  if (!m.task_id) return false;
-  const t = r.tasks.find((x) => x.task_id === m.task_id);
-  if (!t) return false;
-  return t.status !== m.task_state.status || t.attempts !== m.task_state.attempts;
-}
+export const expired = movedOn;
 
 /** Why a run broke, from its StopFailure events: who hit an error, how often, and the detail if logged. */
 function failureReason(failures: LogEvent[]): string {
@@ -249,6 +278,11 @@ function failureReason(failures: LogEvent[]): string {
   const who = last.agent_id || last.agent_type !== "orchestrator" ? role(last.agent_type).toLowerCase() : "team lead";
   const times = failures.length > 1 ? `, ${failures.length === 2 ? "twice" : `${failures.length} times`}` : "";
   return `the ${who} hit an error and stopped${times}${last.detail ? ` (${cut(last.detail, 100)})` : ""}`;
+}
+
+/** The owner's first stop request for this run, if any. */
+function ownerStop(r: RunData): MessageEvent | undefined {
+  return r.messages.find((m) => m.type === "stop_request" && m.from_role === "owner");
 }
 
 function classify(r: RunData, practice: boolean, pending: MessageEvent[]): { status: Status; reason: string; broken: boolean } {
@@ -261,6 +295,13 @@ function classify(r: RunData, practice: boolean, pending: MessageEvent[]): { sta
     if (failure) return { status: "failed", reason: failure, broken: true };
     if (pending.length > 0 && !practice) return { status: "needs_you", reason: `${plural(pending.length, "question")} waiting for you`, broken: false };
     return { status: "working", reason: "working now", broken: false };
+  }
+  // You stopped it: an ended run you stopped is Stopped, not broken, and asks nothing of you.
+  const stop = ownerStop(r);
+  if (stop && g !== "passed") {
+    const done = r.tasks.filter((t) => t.status === "completed").length;
+    const where = r.tasks.length ? `, with ${done} of ${plural(r.tasks.length, "task")} done` : "";
+    return { status: "stopped", reason: `${stop.body.mode === "now" ? "you stopped it now" : "you stopped it after a step"}${where}`, broken: false };
   }
   if (asking) {
     const n = plural(r.plan.questions.length, "question");
@@ -321,7 +362,15 @@ function sentences(info: RunInfo): ActivityItem[] {
   for (const a of agents.values()) if (a.type === "implementer" && a.taskId) builders.set(a.taskId, [...(builders.get(a.taskId) ?? []), a]);
 
   const out: ActivityItem[] = [];
-  const add = (e: LogEvent, status: Status, text: string) => out.push({ ts: e.ts, run_id: info.id, status, text: `${info.name}: ${text}` });
+  const add = (e: { ts: string }, status: Status, text: string) => out.push({ ts: e.ts, run_id: info.id, status, text: `${info.name}: ${text}` });
+  for (const m of r.messages) {
+    const summary = typeof m.body.summary === "string" ? q(cut(m.body.summary, 80)) : "";
+    if (m.type === "question" || m.type === "review_request") add(m, info.practice ? "stopped" : "needs_you", end(`the team asked you ${summary || "a question"}`));
+    else if (m.type === "notify" && typeof m.body.text === "string") add(m, m.body.level === "broken" ? "failed" : "working", cut(m.body.text, 160));
+    else if (m.type === "reply") add(m, "passed", "you answered the team.");
+    else if (m.type === "stop_request") add(m, "stopped", m.body.mode === "now" ? "you stopped the run now." : "you asked the team to stop after this step.");
+    else if (m.type === "acted_on" && typeof m.body.text === "string") add(m, "working", `the team lead acted on your message: ${cut(m.body.text, 120)}`);
+  }
   for (const e of r.events) {
     const a = e.agent_id ? agents.get(e.agent_id) : undefined;
     const t = a?.taskId ? tasks.get(a.taskId) : undefined;
@@ -541,6 +590,45 @@ function buildRun(info: RunInfo, details: Record<string, Details>): MapNode[] {
 
 // ---------- inbox ----------
 
+/** The newest "the team is waiting" notice's deadline, while the run is open. */
+function waitingUntil(r: RunData): string {
+  if (!isRunning(r)) return "";
+  const n = r.messages.filter((m) => m.type === "notify" && typeof m.body.wait_until === "string").at(-1);
+  return n ? (n.body.wait_until as string) : "";
+}
+
+/** The owner's answers and stops in one run, and how far each got. */
+function decisionsOf(info: RunInfo): Decision[] {
+  const r = info.data;
+  return r.messages
+    .filter((m) => m.type === "reply" || m.type === "stop_request")
+    .map((m) => {
+      const p = ownerProgress(r, m);
+      let text: string;
+      if (m.type === "stop_request") text = m.body.mode === "now" ? "You stopped the run now." : "You asked the team to stop after this step.";
+      else {
+        const asked = r.messages.find((x) => x.id === m.refers_to?.id);
+        const summary = asked && typeof asked.body.summary === "string" ? q(asked.body.summary) : "a request";
+        const d = m.body.decision;
+        const own = typeof m.body.text === "string" && m.body.text ? `: ${cut(m.body.text, 120)}` : "";
+        const isQuestion = asked?.type === "question";
+        const choice = d === "approve" && isQuestion && typeof asked.body.default === "string" ? asked.body.default : d === "edit" && typeof m.body.edited === "string" ? m.body.edited : "";
+        text = end(
+          isQuestion && choice
+            ? `You chose ${q(cut(choice, 120))} for ${summary}`
+            : d === "approve"
+              ? `You approved ${summary}`
+              : d === "edit"
+                ? `You approved ${summary} with a change${choice ? `: ${cut(choice, 120)}` : ""}`
+                : d === "decline"
+                  ? `You declined ${summary}${own}`
+                  : `You answered ${summary}${own}`,
+        );
+      }
+      return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, problem: m.type === "reply" ? replyProblem(r, m) : "" };
+    });
+}
+
 function inboxItems(info: RunInfo): InboxItem[] {
   const r = info.data;
   const base = {
@@ -548,6 +636,8 @@ function inboxItems(info: RunInfo): InboxItem[] {
     run_name: info.name,
     practice: info.practice,
     note: info.practice ? "Practice run, kept for reference. It has ended, so nothing waits on these answers." : "",
+    answer: null as Answer | null,
+    waiting_until: "",
   };
   const out: InboxItem[] = [];
   if (r.plan.status === "DRAFT" && r.tasks.length === 0 && r.plan.questions.length > 0 && !isRunning(r)) {
@@ -615,6 +705,21 @@ function inboxItems(info: RunInfo): InboxItem[] {
       what_changes: s("what_changes") || "not recorded",
       undo: s("undo") || "not recorded",
       if_not: "The team waits.",
+      answer:
+        !info.practice && r.where === "interactive-current" && isRunning(r)
+          ? {
+              run_id: info.id,
+              request_id: m.id,
+              kind: m.type === "review_request" ? "review_request" : "question",
+              options: Array.isArray(b.options)
+                ? b.options
+                    .filter((o): o is Record<string, unknown> => typeof o === "object" && o !== null && typeof o.label === "string")
+                    .map((o) => ({ label: o.label as string, effect: typeof o.effect === "string" ? o.effect : "" }))
+                : [],
+              default: s("default"),
+            }
+          : null,
+      waiting_until: waitingUntil(r),
       questions: Array.isArray(b.options) ? b.options.filter((o): o is Record<string, unknown> => typeof o === "object" && o !== null).map((o) => ({ text: [o.label, o.effect].filter((x) => typeof x === "string" && x).join(": ") })) : [],
     });
   }
@@ -665,7 +770,8 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
 
   const infos: RunInfo[] = all.map((r) => {
     const practice = (r.run.source || "interactive") === "eval";
-    const pending = pendingRequests(r);
+    // Once you stop a run and it has ended, its open requests no longer need you.
+    const pending = !isRunning(r) && ownerStop(r) ? [] : pendingRequests(r);
     const c = classify(r, practice, pending);
     return {
       data: r,
@@ -700,6 +806,11 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
     cost: i.cost,
     turns: i.turns,
     map: buildRun(i, details),
+    stop: {
+      can: !i.practice && i.data.where === "interactive-current" && isRunning(i.data),
+      can_now: !i.practice && i.data.where === "interactive-current" && isRunning(i.data) && Number.isInteger(i.data.run.pid),
+      sent: (i.data.messages.filter((m) => m.type === "stop_request").at(-1)?.body.mode as "after_step" | "now" | undefined) ?? "",
+    },
   });
   const order = (a: RunInfo, b: RunInfo) =>
     STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.data.run.started_at < b.data.run.started_at ? 1 : -1);
@@ -756,8 +867,8 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
     ? {
         status: "needs_you",
         line: inbox.length === 1 ? "1 thing needs you." : `${inbox.length} things need you.`,
-        sentence: `${inbox[0].who}, ${q(inbox[0].run_name)}: ${inbox[0].title}.`,
-        more: inbox.map((x) => `${x.who}, ${q(x.run_name)}: ${x.title}.`).join(" "),
+        sentence: end(`${inbox[0].who}, ${q(inbox[0].run_name)}: ${inbox[0].title}`),
+        more: inbox.map((x) => end(`${x.who}, ${q(x.run_name)}: ${x.title}`)).join(" "),
       }
     : {
         status: "passed",
@@ -790,14 +901,14 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
     .slice(0, opts.activityLimit ?? 40);
 
   const alerts: Alert[] = [
-    ...inbox.map((x) => ({ id: x.id, kind: "needs_you" as const, text: `Needs you: ${x.who}, ${q(x.run_name)}: ${x.title}.` })),
+    ...inbox.map((x) => ({ id: x.id, kind: "needs_you" as const, text: end(`Needs you: ${x.who}, ${q(x.run_name)}: ${x.title}`) })),
     ...interactive.filter((i) => brokenNow(i, interactive)).map((i) => ({ id: `broken:${i.id}`, kind: "broken" as const, text: `Broken: ${q(i.name)}: ${i.reason}.` })),
   ];
   if (stats.cap_warning && costToday)
     alerts.push({ id: `cap:${today}`, kind: "cap", text: `Today's cost is ${money(costToday.usd)}, ${Math.round((costToday.usd / DAILY_CAP) * 100)}% of the ${money(DAILY_CAP)} daily cap.` });
 
   const lastChange = infos
-    .flatMap((i) => [i.data.events.at(-1)?.ts ?? "", i.data.run.ended_at, i.data.run.started_at])
+    .flatMap((i) => [i.data.events.at(-1)?.ts ?? "", i.data.messages.at(-1)?.ts ?? "", i.data.run.ended_at, i.data.run.started_at])
     .reduce((a, b) => (b > a ? b : a), "");
 
   return {
@@ -815,5 +926,9 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
     details,
     activity,
     alerts,
+    decisions: mine
+      .flatMap(decisionsOf)
+      .sort((a, b) => (a.ts < b.ts ? 1 : -1))
+      .slice(0, 20),
   };
 }

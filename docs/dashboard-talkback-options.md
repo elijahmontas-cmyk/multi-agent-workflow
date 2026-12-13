@@ -48,6 +48,6 @@ The inbox gets one improvement over "the lead checks between tasks": when the le
 
 ## Open questions
 
-1. **The longest a Stop hook may wait:** the docs' default and maximum hook `timeout`. 70 s worked. Phase 3 needs a documented limit and a clear "Still waiting for you. The run will pause after N minutes" message.
-2. **The desktop app:** whether a hook's `$PPID` is the session's own process there, and what SIGINT does to it. Only `claude -p` was probed.
+1. **The longest a Stop hook may wait:** answered from the docs in phase 3. Command hooks default to 600 s, `timeout` changes it, and no maximum is documented; a hook that times out is cancelled and its output dropped. `deliver.sh` waits up to 1500 s under an 1800 s timeout, and the page says "Still waiting for you. The run pauses at <time>". The docs also cap stop-hook continuations at eight in a row.
+2. **The desktop app, and interactive terminals:** still open. Whether a hook's `$PPID` is the session's own process in the desktop app is not documented. For an interactive terminal the docs describe only Ctrl+C (the first press interrupts, a second exits), so SIGINT there may interrupt the turn rather than end the session. Stop now refuses any process whose command isn't `claude`.
 3. **Long subagent calls:** a message reaches the lead only after its current call returns. While the lead waits on a builder, the lead's own hooks don't fire, so the hand-off is at the next step. A message to that builder (phase 4) goes through the builder's own hooks, which do fire.

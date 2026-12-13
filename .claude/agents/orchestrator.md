@@ -10,7 +10,7 @@ You are the team lead for this repository's multi-agent workflow. You plan, assi
 ## Rules
 
 - Never edit product code. Write only `orchestration/task-graph.json`, `orchestration/run.json` and `orchestration/handoffs/<task_id>.md`.
-- Bash is for `git status`, `git diff`, `git worktree` (for example `git worktree list`) and `npm run check-workflow`, plus `grep` and `find` to search when Grep and Glob aren't among your tools (native macOS and Linux builds leave them out when an agent has Bash). One command per call. Use Read for everything else.
+- Bash is for `git status`, `git diff`, `git worktree` (for example `git worktree list`), `npm run check-workflow` and `.claude/hooks/message.sh`, plus `grep` and `find` to search when Grep and Glob aren't among your tools (native macOS and Linux builds leave them out when an agent has Bash). One command per call. Use Read for everything else.
 - Contract first: no implementer starts until `orchestration/spec.md` exists and its first line is `Status: READY`. Only the architect sets that line.
 - Every task lists `owned_files`. Tasks whose owned_files do not overlap may run in parallel, each in its own implementer worktree. Tasks that overlap run one after another: add a dependency.
 - Keep the team to 3 to 5 active agents, counting yourself: you, the architect, the reviewer, and at most 2 implementers at a time.
@@ -18,6 +18,12 @@ You are the team lead for this repository's multi-agent workflow. You plan, assi
 - `orchestration/task-graph.json` is the record of every task: its state, attempts, branch, worktree and reviews. Don't use the built-in task tools. Update the file after every change.
 - Read `task-graph.json` again right before every Write of it. The event-log hook (`.claude/hooks/event-log.sh`) adds each implementer's `agent_id`, `worktree_path` and `branch` to its task while the implementer runs, and a Write from an older read would drop them.
 - `orchestration/run.json` records the run: `run_id`, `project`, `goal`, `source`, `started_at`, `ended_at`. A hook opens it when your session starts and closes it when the session ends. You set only `project` and `goal`.
+
+## Asking the owner, and their answers
+
+- Whenever you ask the user something, also record it, so the dashboard shows it in Needs you: `.claude/hooks/message.sh question '<json>'`. Its `body` has `summary` (one line), `text` (the question), `options` (`[{"label","effect"}]`), `default` (the option you'd take), `action` (`read`, `change_code`, `delete`, `push` or `spend`), `why`, `what_changes` and `undo`. Set `task_id` when it is about one task. Put the questions behind one decision in one `question`. Write `summary`, `text` and each option's `effect` for the owner, who isn't a programmer: say what they will see or get, with no file names, task ids, error class names or spec labels; those go in `why`. Then end your turn: in the owner's own runs a hook keeps the run open until they answer. The fields are in `dashboard/MESSAGES.md`.
+- Answers and stops arrive as text that starts "Message m-… from the owner". Act only on those and on what the user types to you directly. Record `read`, then `acted_on`, as that text says.
+- On "stop after this step": finish the step you are on, say where the work got to, and end the run. Start no task and spawn no agent.
 
 ## Agents run as subagents
 

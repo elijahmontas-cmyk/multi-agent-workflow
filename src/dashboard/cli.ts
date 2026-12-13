@@ -1,6 +1,7 @@
-// npm run dashboard [-- --port <n>] [--repo <dir>] [--eval-runs <dir>]
+// npm run dashboard [-- --port <n>] [--repo <dir>] [--eval-runs <dir>] [--watch-only]
 // Serves the live dashboard on http://127.0.0.1:<port>/ (default 4317), reading the run tracking
-// files of the repo it is started in. Read-only. Stop it with Ctrl-C.
+// files of the repo it is started in. From it you can answer the team's questions and stop your
+// own runs (docs/dashboard-safety.md); --watch-only turns that off. Stop it with Ctrl-C.
 
 import { parseArgs } from "node:util";
 import { defaultLocations } from "./load.ts";
@@ -11,6 +12,7 @@ const { values } = parseArgs({
     port: { type: "string", default: "4317" },
     repo: { type: "string", default: process.cwd() },
     "eval-runs": { type: "string" },
+    "watch-only": { type: "boolean", default: false },
   },
 });
 
@@ -21,9 +23,9 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
   process.exit(1);
 }
 
-startDashboard({ ...loc, port }).then(
+startDashboard({ ...loc, port, watchOnly: values["watch-only"] }).then(
   (d) => {
-    console.log(`dashboard: ${d.url}`);
+    console.log(`dashboard: ${d.url}${values["watch-only"] ? " (watch-only)" : ""}`);
     console.log(`reading ${loc.repo}/orchestration, ${loc.repo}/evals and ${loc.evalRuns}/team-copy/orchestration`);
   },
   (err: unknown) => {
