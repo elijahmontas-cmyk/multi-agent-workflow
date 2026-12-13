@@ -93,3 +93,16 @@ test("usage.sh records cost and turns synchronously, inside the SessionEnd time 
     assert.equal((u[0] as { timeout?: number }).timeout, timeout, event);
   }
 });
+
+test("deliver.sh hands the owner's decisions to the lead on PostToolUse and Stop, synchronously", () => {
+  const post = commandsOn("PostToolUse").filter((h) => h.command.endsWith("/.claude/hooks/deliver.sh"));
+  const stop = commandsOn("Stop").filter((h) => h.command.endsWith("/.claude/hooks/deliver.sh"));
+  assert.equal(post.length, 1);
+  assert.equal(stop.length, 1);
+  for (const h of [...post, ...stop]) assert.notEqual(h.async, true, "an async hook's output is ignored");
+  // The Stop hook waits for an answer: its timeout must outlast deliver.sh's default wait (1500 s).
+  assert.ok(((stop[0] as { timeout?: number }).timeout ?? 600) > 1500);
+  const entry = settings.hooks.PostToolUse.find((m) => m.hooks.some((h) => h.command.endsWith("deliver.sh")));
+  assert.equal(entry?.matcher, "*");
+  assert.ok(settings.permissions.allow.includes("Bash(.claude/hooks/message.sh *)"), "agents record questions with message.sh");
+});

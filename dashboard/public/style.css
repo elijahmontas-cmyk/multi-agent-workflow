@@ -177,3 +177,30 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
   .grid { grid-template-columns: 1fr; }
   .summary, .stats { grid-template-columns: 1fr 1fr; }
 }
+
+/* Talking back (phase 3): answers, stops, decisions, confirmation. */
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.danger { background: var(--fail); color: #ffffff; }
+.btn.ghost.danger { background: transparent; color: var(--fail); box-shadow: inset 0 0 0 1px var(--fail); }
+.wait { display: block; color: var(--ink); font-weight: 600; font-size: 13px; margin: 8px 0 0; }
+.answer { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.opts { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.opts legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.opts label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-size: 14px; line-height: 1.4; }
+.opts input { margin-top: 3px; }
+.answer textarea { width: 100%; font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; resize: vertical; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.result { font-size: 14px; margin: 10px 0 0; min-height: 1em; }
+.result.ok { color: var(--pass); font-weight: 600; }
+.result.bad { color: var(--fail); font-weight: 600; }
+.fine { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+.stop { margin: 14px 0 4px; padding: 14px 0 4px; border-top: 1px solid var(--line); }
+.decisions { list-style: none; margin: 8px 0 0; padding: 0; }
+.decisions li { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; font-size: 14px; }
+.decisions small, .decisions .steps { color: var(--muted); font-size: 12.5px; margin: 0; }
+.decisions .plain, .decisions .result { margin: 2px 0 0; font-size: 13px; }
+.confirm { border: 0; border-radius: 14px; padding: 24px 26px; max-width: 440px; background: var(--card); color: var(--ink); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25); }
+.confirm::backdrop { background: rgba(15, 19, 24, 0.45); }
+.confirm h2 { margin: 0 0 10px; font-size: 19px; }
+.confirm p { margin: 6px 0; font-size: 14px; line-height: 1.45; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
