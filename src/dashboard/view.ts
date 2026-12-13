@@ -365,7 +365,7 @@ function sentences(info: RunInfo): ActivityItem[] {
   const add = (e: { ts: string }, status: Status, text: string) => out.push({ ts: e.ts, run_id: info.id, status, text: `${info.name}: ${text}` });
   for (const m of r.messages) {
     const summary = typeof m.body.summary === "string" ? q(cut(m.body.summary, 80)) : "";
-    if (m.type === "question" || m.type === "review_request") add(m, info.practice ? "stopped" : "needs_you", `the team asked you ${summary || "a question"}.`);
+    if (m.type === "question" || m.type === "review_request") add(m, info.practice ? "stopped" : "needs_you", end(`the team asked you ${summary || "a question"}`));
     else if (m.type === "notify" && typeof m.body.text === "string") add(m, m.body.level === "broken" ? "failed" : "working", cut(m.body.text, 160));
     else if (m.type === "reply") add(m, "passed", "you answered the team.");
     else if (m.type === "stop_request") add(m, "stopped", m.body.mode === "now" ? "you stopped the run now." : "you asked the team to stop after this step.");

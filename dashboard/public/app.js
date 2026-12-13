@@ -162,11 +162,14 @@ function renderLive() {
 function renderAlerts() {
   const alerts = view.alerts || [];
   document.title = alerts.length ? `(${alerts.length}) Your agent team` : "Your agent team";
+  // A toast whose alert is over (answered, fixed) goes away by itself.
+  const live = new Set(alerts.map((a) => a.id));
+  for (const t of $("toasts").querySelectorAll(".toast[data-alert]")) if (!live.has(t.dataset.alert)) t.remove();
   for (const a of alerts) {
     if (seenAlerts.has(a.id)) continue;
     seenAlerts.add(a.id);
     const st = a.kind === "needs_you" ? "needs_you" : "failed";
-    const t = el("div", { class: `toast ${STATUS[st][2]}`, role: "status" });
+    const t = el("div", { class: `toast ${STATUS[st][2]}`, role: "status", "data-alert": a.id });
     t.append(ring(st, "sm"), el("span", {}, a.text));
     const close = el("button", { type: "button", "aria-label": "Dismiss" }, "✕");
     close.addEventListener("click", () => t.remove());
@@ -343,6 +346,7 @@ function confirmBox(title, lines, yes) {
   clear(body);
   for (const l of lines) body.append(el("p", {}, l));
   $("confirm-yes").textContent = yes;
+  $("confirm-yes").className = /^(Stop now|Decline)$/.test(yes) ? "btn danger" : "btn";
   return new Promise((done) => {
     const finish = (v) => {
       $("confirm-yes").onclick = null;
@@ -381,7 +385,7 @@ function answerForm(item) {
     f.append(fs);
   }
   const ta = el("textarea", { id: "ans-text", rows: "3", maxlength: "3000", "aria-label": "Your words" });
-  ta.placeholder = a.kind === "review_request" ? "Your change or reason (needed to approve with a change)" : "Your own words (needed to reply; optional otherwise)";
+  ta.placeholder = a.kind === "review_request" ? "Type the change you want here, then click Approve with a change. Or add a reason to Decline." : "Type an answer here, then click Reply in my own words. Or add a note to your choice or your Decline.";
   f.append(ta);
   const out = el("p", { class: "result", role: "status" });
   const row = el("div", { class: "actions" });
@@ -427,6 +431,7 @@ function answerForm(item) {
   }
   const no = el("button", { type: "button", class: "btn ghost danger" }, "Decline");
   no.addEventListener("click", () => send("decline", { text: text() }, { title: "Decline this?", lines: [runLine, "The team won't do it. Your reason, if you wrote one, goes with it."], yes: "Decline" }));
+  no.title = "The team won't do it, and is told so with your reason.";
   row.append(no);
   f.append(row, out);
   f.append(el("p", { class: "fine" }, "Your decision is recorded first, then handed to the team lead at its next step. If the team moves on before then, it isn't used, and this page says so."));
