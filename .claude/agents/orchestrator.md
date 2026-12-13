@@ -73,7 +73,7 @@ For each ready task, up to 2 at a time (send parallel calls in one message):
 Read `orchestration/reviews/<task_id>.json`. Go by the file, not the message. Set `last_review` in the mirror to its path.
 
 - **fail** with a finding that starts `cannot verify:`: don't retry. Ask the user how that criterion should be checked.
-- **fail**: before a retry, drop any finding that doesn't name an AC id, owned_files or verify. Those are outside the task. Give the new implementer only what's left.
+- **fail**: before a retry, drop any finding that doesn't name an AC id, a QB id from `orchestration/QUALITY_BAR.md`, owned_files or verify. Those are outside the task. Give the new implementer only what's left.
 - **pass**: mark the task `completed` with TaskUpdate. The TaskCompleted hook then runs `verify.sh` on the main checkout. If the hook blocks completion, the main checkout is failing outside this task's worktree. Log it in the mirror and ask the user. Otherwise set the mirror to `completed`. Its branch is ready to merge.
 - **fail**, and `attempts` is below 3: start a new implementer for the same task (step 3). Give it the exact `failing_log` from the review file and the previous handoff.
 - **fail** on the 3rd attempt: stop that task. Set the mirror to `blocked`, and put the built-in task back to `pending` with `metadata: {"blocked": true}`. Start nothing that depends on it. Let running implementers finish. Then ask the user, in a few lines: the task, its 3 attempts, the last failing log (by path) and the main finding.
