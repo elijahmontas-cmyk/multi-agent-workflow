@@ -39,7 +39,7 @@ CLAUDE.md                                  rules summary, points here
 .claude/hooks/verify-commands.sh           the lint, typecheck and test commands (an empty one is skipped)
 .claude/hooks/verify.sh                    installs deps if needed, runs them in order; exit 2 with "verify failed at <step>" on failure
 .claude/hooks/reviewer-bash-guard.sh       PreToolUse guard for the reviewer's Bash calls
-.claude/hooks/write-scope.sh               PreToolUse guard: each agent writes only its own artifacts
+.claude/hooks/write-scope.sh               PreToolUse guard: each agent writes only its own artifacts, and not with shell commands
 .claude/hooks/stop-gate.sh                 Stop/SubagentStop gate: orchestrator runs check-workflow --final, implementer runs verify.sh
 .claude/agents/{orchestrator,architect,implementer,reviewer}.md
 orchestration/spec.md              the contract (written by the architect)
@@ -98,7 +98,7 @@ The caps stop a stuck run. Runs so far used 6 to 33 turns and $0.46 to $0.94 for
 
 `npm run check-workflow` reads `orchestration/` and prints every place the artifacts break the rules, then exits 1. With no problems it prints `check-workflow: ok` and exits 0. Pass a repo root to check another checkout: `npm run check-workflow -- <path>`. The orchestrator runs it after planning and before its final report (`Bash(npm run check-workflow *)` is allowed for that).
 
-`npm run check-workflow -- --final [--base <branch>]` is the end-of-run gate. On top of the checks below, it requires every task to be completed or blocked (tasks waiting on a blocked one may stay pending), and for each completed task it checks the real branch: the head is the commit the review names, the diff against the base stays inside owned_files (plus the handoff), no test assertion is removed, and verify.sh passes in the task's worktree. The base defaults to the branch checked out in the main checkout. The Stop hook runs it when the orchestrator finishes.
+`npm run check-workflow -- --final [--base <branch>]` is the end-of-run gate. On top of the checks below, it requires every task to be completed or blocked (tasks waiting on a blocked one may stay pending), and for each completed task it checks the real branch: the head is the commit the review names, the diff against the base stays inside owned_files (plus the handoff), no test assertion is removed and no test is skipped (`.skip`, `.only`, `.todo` or a skip or todo option), the worktree has no uncommitted changes other than the handoff, and verify.sh passes in the task's worktree. The base defaults to the branch checked out in the main checkout. The Stop hook runs it when the orchestrator finishes.
 
 It checks:
 
@@ -118,7 +118,7 @@ The code is in `src/` (one module per artifact, plus `workflow.ts` for the cross
 - `Bash(git status *)` also matches bare `git status`.
 - `Read(./.env)` deny rules also cover Bash commands Claude Code can analyse, like `cat .env`. They don't cover a command that reads files without naming them, like `grep -r`.
 - Three gates hold in every mode, headless included:
-  - `write-scope.sh` (PreToolUse on Write, Edit, MultiEdit, NotebookEdit) lets the architect write only `spec.md`, the reviewer only its review, the orchestrator only `task-graph.json` and handoff copies, and an implementer only inside its own worktree, never `CLAUDE.md`, `.claude/` or the workflow records there. Sessions with no workflow `agent_type` aren't checked.
+  - `write-scope.sh` (PreToolUse on Write, Edit, MultiEdit, NotebookEdit and Bash) lets the architect write only `spec.md`, the reviewer only its review, the orchestrator only `task-graph.json` and handoff copies, and an implementer only inside its own worktree, never `CLAUDE.md`, `.claude/` or the workflow records there. In Bash it refuses commands that write files (redirects, `sed -i`, `cp`, `rm` and the like), except the implementer's copy of the handoff template; that reads the command text, so `--final`'s uncommitted-changes check is the backstop. Sessions with no workflow `agent_type` aren't checked.
   - `stop-gate.sh` (Stop, SubagentStop) blocks the orchestrator from finishing while `check-workflow --final` fails, and an implementer while verify.sh fails in its worktree. Each gets one push back; when `stop_hook_active` is set it may stop, so an agent that is truly blocked can still report.
   - The reviewer's Bash guard, above.
 - `TeammateIdle` and `TaskCompleted` ignore matchers. When verify.sh exits 2, the teammate keeps working, or the task stays open, with the log as feedback.
