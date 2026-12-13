@@ -11,6 +11,7 @@ const STATUS = {
   failed: ["Failed", "✕", "s-fail"],
   needs_you: ["Needs you", "!", "s-need"],
   stopped: ["Stopped", "■", "s-stop"],
+  you: ["You sent this", "✉", "s-you"],
 };
 const RISK = {
   low: [1, "Low risk", "Only reads or reports. Nothing changes."],
@@ -444,9 +445,11 @@ const drafts = new Map();
 const sentNotes = new Map();
 const MESSAGE_MAX = 4000;
 
-function messageBox(row) {
+// target: {run_id, agent_id ("" for the team lead), key (the draft's key), who}.
+function messageBox(target) {
+  const row = { id: target.key };
   const box = el("div", { class: "stop message" });
-  box.append(el("label", { class: "kick", for: "msg-text" }, "Message the team lead"));
+  box.append(el("label", { class: "kick", for: "msg-text" }, target.agent_id ? "Message this agent" : "Message the team lead"));
   const ta = el("textarea", { id: "msg-text", rows: "3", maxlength: String(MESSAGE_MAX) });
   ta.placeholder = "For example: also handle negative amounts, or: use the name formatCents.";
   ta.value = drafts.get(row.id) || "";
@@ -469,7 +472,7 @@ function messageBox(row) {
     if (sending) return;
     sending = true;
     send.disabled = true;
-    const r = await post("/api/direction", { run_id: row.id, text });
+    const r = await post("/api/direction", target.agent_id ? { run_id: target.run_id, agent_id: target.agent_id, text } : { run_id: target.run_id, text });
     sending = false;
     send.disabled = false;
     sentNotes.set(row.id, r);
@@ -482,8 +485,9 @@ function messageBox(row) {
   });
   const actions = el("div", { class: "actions" });
   actions.append(send);
-  box.append(ta, actions, out);
-  box.append(el("p", { class: "fine" }, "Arrives when the team lead next works. Once delivered, a message can't be taken back. See Your messages and decisions for when it's delivered, read and acted on."));
+  box.append(ta);
+  box.append(el("p", { class: "plain" }, (target.agent_id ? "Arrives at this agent's next step. It goes to this agent only, not the team lead." : "Arrives when the team lead next works.") + " Once delivered, a message can't be taken back. See Your messages and decisions for when it's delivered, read and acted on."));
+  box.append(actions, out);
   return box;
 }
 
@@ -534,15 +538,15 @@ function renderDecisions() {
   const WORD = { sent: "Sent", delivered: "Delivered", read: "Read", acted_on: "Acted on" };
   for (const dcs of list) {
     const li = el("li");
-    li.append(el("b", {}, dcs.text), el("small", {}, dcs.run_name));
+    li.append(el("b", {}, dcs.text), el("small", {}, `Run: ${dcs.run_name}`));
     const steps = el("p", { class: "steps" });
     steps.textContent = ["sent", "delivered", "read", "acted_on"]
       .filter((k) => dcs.times[k])
       .map((k) => `${WORD[k].replace(/ /g, "\u00a0")}\u00a0${when(dcs.times[k], { noToday: true }).replace(/ /g, "\u00a0")}`)
-      .join(" · ") + (!dcs.times.delivered && !dcs.problem ? " · not delivered yet: it arrives at the team lead's next step" : "");
+      .join(" · ") + (!dcs.times.delivered && !dcs.problem ? ` · not delivered yet: it arrives at ${dcs.to_name}'s next step` : "");
     li.append(steps);
     if (dcs.acted_text) li.append(el("p", { class: "plain" }, `Acted on: ${dcs.acted_text}`));
-    if (dcs.problem) li.append(el("p", { class: "result bad" }, dcs.problem.startsWith("Not delivered") ? `${dcs.problem}.` : `Not used: ${dcs.problem}.`));
+    if (dcs.problem) li.append(el("p", { class: "result bad" }, /^(Not delivered|Delivered)/.test(dcs.problem) ? `${dcs.problem}.` : `Not used: ${dcs.problem}.`));
     box.append(li);
   }
 }
@@ -736,9 +740,10 @@ function renderDetails() {
   box.append(dl);
   if (d.kind === "run" && TALKBACK) {
     const row = view.runs.find((r) => `run:${r.id}` === selectedNode);
-    if (row && row.can_message) box.append(messageBox(row));
+    if (row && row.can_message) box.append(messageBox({ run_id: row.id, agent_id: "", key: row.id }));
     if (row && (row.stop.can || row.stop.sent)) box.append(stopControls(row));
   }
+  if (d.kind === "agent" && TALKBACK && d.message_to) box.append(messageBox({ ...d.message_to, key: `${d.message_to.run_id}/${d.message_to.agent_id}` }));
   if (d.kind === "run" || d.kind === "agent" || d.kind === "task") {
     const m = el("div", { class: "meters" });
     const c = d.cost;
@@ -790,7 +795,7 @@ function renderActivity() {
 function renderLegend() {
   const ul = $("legend");
   clear(ul);
-  for (const s of Object.keys(STATUS)) {
+  for (const s of Object.keys(STATUS).filter((k) => k !== "you")) {
     const li = el("li");
     li.append(badge(s, true));
     ul.append(li);

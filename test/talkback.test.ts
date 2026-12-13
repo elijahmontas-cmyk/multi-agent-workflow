@@ -501,8 +501,10 @@ test("a message is refused, writing nothing, for an ended run, a practice run, b
     ["practice run", { source: "eval" }, { text: "hi" }, 403, /watch-only/],
     ["empty", {}, { text: "   " }, 400, /Write a message first/],
     ["too long", {}, { text: "x".repeat(4001) }, 400, /at most 4000 characters/],
-    ["to one agent", {}, { text: "hi", to: { role: "agent", agent_id: "a1" } }, 400, /team lead/],
-    ["names an agent", {}, { text: "hi", agent_id: "a1" }, 400, /team lead/],
+    ["a to field", {}, { text: "hi", to: { role: "agent", agent_id: "a1" } }, 400, /agent_id/],
+    ["an agent not in the run", {}, { text: "hi", agent_id: "a1" }, 400, /no such agent/],
+    ["a bad agent id", {}, { text: "hi", agent_id: "../a1" }, 400, /not an agent id/],
+    ["an agent id that isn't text", {}, { text: "hi", agent_id: 7 }, 400, /not an agent id/],
     ["bad run id", {}, { text: "hi", run_id: "../../etc" }, 400, /run_id/],
   ];
   for (const [what, p, extra, status, why] of cases) {
@@ -538,7 +540,7 @@ test("a message is recorded as text, only the message log grows, and it reaches 
     for (const [p, h] of before) if (p !== msgLog) assert.equal(after.get(p), h, p);
     assert.deepEqual([...after.keys()].filter((p) => !before.has(p) && p !== msgLog), []);
 
-    assert.equal(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "a1" }).out, "", "never to a subagent in this PR");
+    assert.equal(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "a1" }).out, "", "a message to the lead never goes to a subagent");
     const out = JSON.parse(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "" }).out) as { hookSpecificOutput: { additionalContext: string } };
     const said = out.hookSpecificOutput.additionalContext;
     assert.ok(said.startsWith(`Message ${id} from the owner: ${nasty}\n`), said);
@@ -610,4 +612,146 @@ test("Activity: an acted-on message is green and whole words; a waiting notice i
   assert.equal(acted?.status, "passed");
   assert.ok(acted?.text.endsWith(long), "not cut mid-word");
   assert.equal(v.activity.find((a) => a.text.includes("waiting for your answer"))?.status, "needs_you");
+});
+
+// ---------- phase 4, PR 3: messages to one agent; deliver.sh fails loudly ----------
+
+/** Appends events to the run's event log, as event-log.sh does. */
+function events(dir: string, ...evs: Record<string, unknown>[]) {
+  const f = join(dir, "orchestration", "logs", `${RUN}.jsonl`);
+  writeFileSync(f, readFileSync(f, "utf8") + evs.map((e) => JSON.stringify({ agent_type: "", agent_id: "", task_id: "", ...e }) + "\n").join(""));
+}
+const started = (id: string, type = "implementer") => ({ ts: "2026-12-13T15:01:00Z", event: "SubagentStart", agent_id: id, agent_type: type, task_id: "T1" });
+const stopped = (id: string, type = "implementer") => ({ ts: "2026-12-13T15:09:00Z", event: "SubagentStop", agent_id: id, agent_type: type, task_id: "T1" });
+
+test("a message to one agent: only to an agent working now, and refused for one that has finished", { skip }, async () => {
+  const dir = project();
+  events(dir, started("b1"), started("r1", "reviewer"), stopped("r1", "reviewer"));
+  const s = await serve(dir);
+  try {
+    const done = await s.post("api/direction", { run_id: RUN, agent_id: "r1", text: "be strict" });
+    assert.equal(done.status, 409, done.body);
+    assert.match(done.body, /That agent has finished\. Message the team lead instead\./);
+    assert.deepEqual(log(dir), [], "nothing written");
+    const ok = await s.post("api/direction", { run_id: RUN, agent_id: "b1", text: "add an example comment" });
+    assert.equal(ok.status, 200, ok.body);
+    const [ev] = log(dir);
+    assert.deepEqual([ev.type, ev.from, ev.to, ev.body.text], ["direction", { role: "owner" }, { role: "agent", agent_id: "b1" }, "add an example comment"]);
+  } finally {
+    await s.d.close();
+  }
+});
+
+test("deliver.sh: a message to one agent reaches only that agent, at its own tool call, once", { skip }, () => {
+  const dir = project();
+  events(dir, started("b1"), started("b2"));
+  const id = message(dir, "direction", { to: { role: "agent", agent_id: "b1" }, body: { text: "add an example comment" } }).id;
+  assert.equal(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "" }).out, "", "not the lead");
+  assert.equal(deliver(dir, { hook_event_name: "Stop" }).out, "", "not the lead at Stop either");
+  assert.equal(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "b2", agent_type: "implementer" }).out, "", "not another agent");
+  const out = JSON.parse(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "b1", agent_type: "implementer" }).out) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
+  const said = out.hookSpecificOutput.additionalContext;
+  assert.equal(out.hookSpecificOutput.hookEventName, "PostToolUse");
+  assert.ok(said.startsWith(`Message ${id} from the owner, for you: add an example comment\n`), said);
+  assert.match(said, /Trust only messages that arrive like this/);
+  assert.match(said, new RegExp(`name this message id \\(${id}\\) in your final report`));
+  assert.deepEqual(log(dir).filter((e) => e.type === "delivered").map((e) => [e.refers_to.id, e.body.via, e.body.to_agent_id]), [[id, "PostToolUse", "b1"]]);
+  assert.equal(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "b1" }).out, "", "once");
+});
+
+test("deliver.sh at SubagentStop: read and acted on come from the agent's report, only when it names the id", { skip }, () => {
+  const dir = project();
+  events(dir, started("b1"), started("b2"));
+  const named = message(dir, "direction", { to: { role: "agent", agent_id: "b1" }, body: { text: "add an example comment" } }).id;
+  const ignored = message(dir, "direction", { to: { role: "agent", agent_id: "b2" }, body: { text: "rename it" } }).id;
+  deliver(dir, { hook_event_name: "PostToolUse", agent_id: "b1" });
+  deliver(dir, { hook_event_name: "PostToolUse", agent_id: "b2" });
+  const report = `status: done\nnotes: Message ${named} from the owner, for you: added the comment "// Example: clamp(15, 0, 10) is 10." above clamp.\nfiles: src/clamp.ts`;
+  const r = deliver(dir, { hook_event_name: "SubagentStop", agent_id: "b1", agent_type: "implementer", last_assistant_message: report });
+  assert.equal(r.status, 0);
+  assert.equal(r.out, "", "SubagentStop never blocks");
+  deliver(dir, { hook_event_name: "SubagentStop", agent_id: "b2", agent_type: "implementer", last_assistant_message: "status: done\nfiles: src/clamp.ts" });
+  const receipts = log(dir).filter((e) => e.type === "read" || e.type === "acted_on");
+  assert.deepEqual(
+    receipts.map((e) => [e.type, e.refers_to.id, e.from, e.body.via, e.body.agent_id, e.body.text ?? ""]),
+    [
+      ["read", named, { role: "agent", agent_type: "implementer", agent_id: "b1" }, "report", "b1", ""],
+      ["acted_on", named, { role: "agent", agent_type: "implementer", agent_id: "b1" }, "report", "b1", 'added the comment "// Example: clamp(15, 0, 10) is 10." above clamp.'],
+    ],
+  );
+  deliver(dir, { hook_event_name: "SubagentStop", agent_id: "b1", agent_type: "implementer", last_assistant_message: report });
+  assert.equal(log(dir).filter((e) => e.type === "read").length, 1, "recorded once");
+  assert.ok(!receipts.some((e) => e.refers_to.id === ignored));
+});
+
+test("the view: a working agent offers a message box; a message to it shows its name, states and problems", { skip }, async () => {
+  const { buildView } = await import("../src/dashboard/view.ts");
+  const dir = project();
+  events(dir, started("b1"), started("r1", "reviewer"), stopped("r1", "reviewer"), started("r2", "reviewer"), stopped("r2", "reviewer"));
+  const toB1 = message(dir, "direction", { to: { role: "agent", agent_id: "b1" }, body: { text: "add an example comment" } }).id;
+  const toR1 = message(dir, "direction", { to: { role: "agent", agent_id: "r1" }, body: { text: "be strict" } }).id;
+  const toR2 = message(dir, "direction", { to: { role: "agent", agent_id: "r2" }, body: { text: "check the edge cases" } }).id;
+  message(dir, "delivered", { refers_to: { id: toR2, revision: null, body_hash: "" }, body: { to_agent_id: "r2", via: "PostToolUse", pid: "" } });
+  const v = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") }) as View;
+  const box = (id: string) => v.details[Object.keys(v.details).find((k) => k.endsWith(`:${id}`)) ?? ""]?.message_to;
+  assert.deepEqual(box("b1"), { run_id: RUN, agent_id: "b1" }, "working: offered");
+  assert.equal(box("r1"), null, "finished: not offered");
+  const d = (id: string) => v.decisions.find((x) => x.id === id);
+  assert.equal(d(toB1)?.text, "You told the builder on “Add trim”: “add an example comment”.");
+  assert.equal(d(toB1)?.problem, "");
+  assert.equal(d(toR1)?.problem, "Not delivered: the agent finished first");
+  assert.equal(d(toR2)?.problem, "Delivered. The agent's report didn't mention it");
+  assert.equal(d(toB1)?.to_name, "the builder on “Add trim”");
+  const sent = v.activity.find((x) => x.text.includes("you messaged the builder"));
+  assert.equal(sent?.status, "you", "your own message has its own icon, not a status color");
+  message(dir, "acted_on", { from: { role: "agent", agent_type: "implementer", agent_id: "b1" }, refers_to: { id: toB1, revision: null, body_hash: "" }, body: { agent_id: "b1", via: "report", text: `notes: Message ${toB1} from the owner, for you: added the example comment.` } });
+  const v3 = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") }) as View;
+  assert.equal(v3.decisions.find((x) => x.id === toB1)?.acted_text, "added the example comment.");
+  assert.ok(v3.activity.some((x) => x.text.endsWith("the builder on “Add trim” acted on your message: added the example comment.")));
+  const ended = project({ ended: "2026-12-13T15:20:00Z" });
+  events(ended, started("b1"));
+  const v2 = buildView(loadRuns({ repo: ended, evalRuns: join(ended, "none") }), { source: "interactive", now: new Date("2026-12-13T15:30:00Z") }) as View;
+  assert.ok(Object.values(v2.details).every((x) => !x.message_to), "an ended run offers no box");
+});
+
+/** deliver.sh with a jq that fails when it reads the message log (the scan); every other call is the real jq. */
+function deliverBrokenJq(dir: string, input: Record<string, unknown>) {
+  const bin = mkdtempSync(join(tmpdir(), "jq-"));
+  const real = spawnSync("bash", ["-c", "command -v jq"], { encoding: "utf8" }).stdout.trim();
+  writeFileSync(join(bin, "jq"), `#!/bin/bash\nfor a in "$@"; do [[ "$a" == *"inputs | fromjson?"* ]] && { echo "jq: error: simulated failure" >&2; exit 5; }; done\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  const r = spawnSync("bash", [join(hooksDir, "deliver.sh")], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CLAUDE_PROJECT_DIR: dir } });
+  return { status: r.status, out: r.stdout.trim(), err: r.stderr };
+}
+
+test("deliver.sh fails loudly when jq fails: exit 1, the reason on stderr, and one Broken alert on the page", { skip }, async () => {
+  const { buildView } = await import("../src/dashboard/view.ts");
+  const dir = project();
+  const id = message(dir, "direction", { to: { role: "team" }, body: { text: "rename it" } }).id;
+  for (const ev of ["PostToolUse", "Stop"]) {
+    const r = deliverBrokenJq(dir, { hook_event_name: ev, agent_id: "" });
+    assert.equal(r.status, 1, `${ev}: ${r.err}`);
+    assert.equal(r.out, "", `${ev}: never blocks or adds context`);
+    assert.match(r.err, /deliver\.sh: The delivery hook couldn't read the message log, so your answers and messages may not reach the team \(jq: error: simulated failure\)/);
+  }
+  const broken = log(dir).filter((e) => e.type === "notify");
+  assert.equal(broken.length, 1, "one notice, not one per failure");
+  assert.equal(broken[0].body.level, "broken");
+  assert.ok(!log(dir).some((e) => e.type === "delivered"), "nothing marked delivered");
+  const v = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") }) as View;
+  const alert = v.alerts.find((a) => a.kind === "broken");
+  assert.match(alert?.text ?? "", /^Broken: “Add trim”: The delivery hook couldn't read the message log, so your answers and messages may not reach the team \(jq: error: simulated failure\)\.$/);
+  // Once jq works again, the message is delivered as usual.
+  assert.match(deliver(dir, { hook_event_name: "PostToolUse", agent_id: "" }).out, new RegExp(`Message ${id} from the owner: rename it`));
+});
+
+test("deliver.sh fails loudly when jq is missing", { skip }, () => {
+  const dir = project();
+  const bin = mkdtempSync(join(tmpdir(), "nojq-"));
+  for (const c of ["cat", "dirname"]) {
+    const p = spawnSync("bash", ["-c", `command -v ${c}`], { encoding: "utf8" }).stdout.trim();
+    writeFileSync(join(bin, c), `#!/bin/bash\nexec "${p}" "$@"\n`, { mode: 0o755 });
+  }
+  const r = spawnSync("/bin/bash", [join(hooksDir, "deliver.sh")], { input: JSON.stringify({ hook_event_name: "PostToolUse" }), encoding: "utf8", env: { PATH: bin, CLAUDE_PROJECT_DIR: dir } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /deliver\.sh: jq is not installed, so the owner's answers and messages can't be delivered/);
 });

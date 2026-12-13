@@ -108,6 +108,8 @@ export interface Decision {
   state: OwnerState;
   times: Partial<Record<OwnerState, string>>;
   acted_text: string;
+  /** Who it went to: "the team lead", or "the builder on “Add clamp”". */
+  to_name: string;
   /** Why the team won't get it, for an answer to a request that changed or moved on. */
   problem: string;
 }
@@ -136,6 +138,8 @@ export interface Details {
   ended_at: string;
   technical: [string, string][];
   events: string[];
+  /** An agent working now in your open run: the page offers "Message this agent". */
+  message_to?: { run_id: string; agent_id: string } | null;
 }
 
 export interface MapNode {
@@ -166,7 +170,8 @@ export interface RunRow {
 export interface ActivityItem {
   ts: string;
   run_id: string;
-  status: Status;
+  /** "you": something you sent, shown with its own neutral icon, not a status color. */
+  status: Status | "you";
   text: string;
 }
 
@@ -374,15 +379,18 @@ function sentences(info: RunInfo): ActivityItem[] {
   for (const a of agents.values()) if (a.type === "implementer" && a.taskId) builders.set(a.taskId, [...(builders.get(a.taskId) ?? []), a]);
 
   const out: ActivityItem[] = [];
-  const add = (e: { ts: string }, status: Status, text: string) => out.push({ ts: e.ts, run_id: info.id, status, text: `${info.name}: ${text}` });
+  const add = (e: { ts: string }, status: Status | "you", text: string) => out.push({ ts: e.ts, run_id: info.id, status, text: `${info.name}: ${text}` });
   for (const m of r.messages) {
     const summary = typeof m.body.summary === "string" ? q(cut(m.body.summary, 80)) : "";
     if (m.type === "question" || m.type === "review_request") add(m, info.practice ? "stopped" : "needs_you", end(`the team asked you ${summary || "a question"}`));
     else if (m.type === "notify" && typeof m.body.text === "string") add(m, m.body.level === "broken" ? "failed" : m.body.wait_until ? "needs_you" : "working", cutWords(m.body.text, 160));
     else if (m.type === "reply") add(m, "passed", "you answered the team.");
-    else if (m.type === "direction" && typeof m.body.text === "string") add(m, "working", end(`you messaged the team lead: ${q(cut(m.body.text, 120))}`));
+    else if (m.type === "direction" && typeof m.body.text === "string") add(m, "you", end(`you messaged ${toName(r, m)}: ${q(cutWords(m.body.text, 120))}`));
     else if (m.type === "stop_request") add(m, "stopped", m.body.mode === "now" ? "you stopped the run now." : "you asked the team to stop after this step.");
-    else if (m.type === "acted_on" && typeof m.body.text === "string") add(m, "passed", `the team lead acted on your message: ${cutWords(m.body.text, 300)}`);
+    else if (m.type === "acted_on" && typeof m.body.text === "string") {
+      const sent = r.messages.find((x) => x.id === m.refers_to?.id);
+      add(m, "passed", end(`${sent ? toName(r, sent) : "the team lead"} acted on your message: ${plainActed(m.body.text, m.refers_to?.id ?? "")}`));
+    }
   }
   for (const e of r.events) {
     const a = e.agent_id ? agents.get(e.agent_id) : undefined;
@@ -563,6 +571,7 @@ function buildRun(info: RunInfo, details: Record<string, Details>): MapNode[] {
         ["Last message", stop?.last_message ? cut(stop.last_message, 600) : "not recorded"],
       ],
       events: a.events.slice(-12).map(fmtEvent),
+      message_to: canMessage(info) && a.started && !a.stopped ? { run_id: info.id, agent_id: a.id } : null,
     };
   };
   for (const a of agents) if (!a.taskId || !tasks.some((t) => t.task_id === a.taskId)) agentNode(a, runNode, undefined);
@@ -610,7 +619,45 @@ function waitingUntil(r: RunData): string {
   return n ? (n.body.wait_until as string) : "";
 }
 
-/** The owner's answers and stops in one run, and how far each got. */
+/** Your own open run, so the page can send it a message. */
+function canMessage(i: RunInfo): boolean {
+  return !i.practice && i.data.where === "interactive-current" && isRunning(i.data);
+}
+
+/** The agent's name as the map shows it, with its task: "the builder on “Add clamp”". */
+function agentName(r: RunData, agentId: string): string {
+  const start = r.events.find((e) => e.agent_id === agentId && e.event === "SubagentStart");
+  if (!start) return "one agent";
+  // The start event may not carry the task yet; a later event of the same agent does.
+  const taskId = r.events.find((e) => e.agent_id === agentId && e.task_id)?.task_id ?? "";
+  const task = r.tasks.find((t) => t.task_id === taskId);
+  return `the ${role(start.agent_type).toLowerCase()}${task ? ` on ${q(plainTitle(task.title))}` : ""}`;
+}
+
+/** Who a message went to, as the map names them. */
+function toName(r: RunData, m: MessageEvent): string {
+  return m.to_role === "agent" && m.to_agent_id ? agentName(r, m.to_agent_id) : "the team lead";
+}
+
+/** An agent's acted-on line for the owner: no leading "notes:" label or message id, cut at a word. */
+function plainActed(text: string, id: string): string {
+  let s = text.trim();
+  if (/^m-\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(id)) {
+    s = s.replace(new RegExp(`^[-*]?\\s*(?:\\*\\*[^*]{1,30}\\*\\*\\s*:?|[A-Za-z_ ]{1,20}:)?\\s*\\(?(?:Message\\s+)?${id}\\)?(?:\\s+from the owner(?:, for you)?)?\\s*[:.\u2014-]?\\s+`), "");
+  }
+  return cutWords(s, 300);
+}
+
+/** Why a message never got where it was going, or what its report left out. */
+function directionProblem(r: RunData, m: MessageEvent, state: OwnerState): string {
+  const toAgent = m.to_role === "agent" && m.to_agent_id !== "";
+  const finished = toAgent && r.events.some((e) => e.agent_id === m.to_agent_id && e.event === "SubagentStop");
+  if (state === "sent") return finished ? "Not delivered: the agent finished first" : !isRunning(r) ? "Not delivered: the run ended first" : "";
+  if (state === "delivered" && finished) return "Delivered. The agent's report didn't mention it";
+  return "";
+}
+
+/** The owner's answers, stops and messages in one run, and how far each got. */
 function decisionsOf(info: RunInfo): Decision[] {
   const r = info.data;
   return r.messages
@@ -618,7 +665,7 @@ function decisionsOf(info: RunInfo): Decision[] {
     .map((m) => {
       const p = ownerProgress(r, m);
       let text: string;
-      if (m.type === "direction") text = end(`You told the team lead: ${q(cut(typeof m.body.text === "string" ? m.body.text : "", 300))}`);
+      if (m.type === "direction") text = end(`You told ${toName(r, m)}: ${q(cut(typeof m.body.text === "string" ? m.body.text : "", 300))}`);
       else if (m.type === "stop_request") text = m.body.mode === "now" ? "You stopped the run now." : "You asked the team to stop after this step.";
       else {
         const asked = r.messages.find((x) => x.id === m.refers_to?.id);
@@ -639,8 +686,8 @@ function decisionsOf(info: RunInfo): Decision[] {
                   : `You answered ${summary}${own}`,
         );
       }
-      const problem = m.type === "reply" ? replyProblem(r, m) : m.type === "direction" && p.state === "sent" && !isRunning(r) ? "Not delivered: the run ended first" : "";
-      return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, problem };
+      const problem = m.type === "reply" ? replyProblem(r, m) : m.type === "direction" ? directionProblem(r, m, p.state) : "";
+      return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, acted_text: p.acted_text ? plainActed(p.acted_text, m.id) : "", to_name: m.type === "direction" ? toName(r, m) : "the team lead", problem };
     });
 }
 
@@ -826,7 +873,7 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
       can_now: !i.practice && i.data.where === "interactive-current" && isRunning(i.data) && Number.isInteger(i.data.run.pid),
       sent: (i.data.messages.filter((m) => m.type === "stop_request").at(-1)?.body.mode as "after_step" | "now" | undefined) ?? "",
     },
-    can_message: !i.practice && i.data.where === "interactive-current" && isRunning(i.data),
+    can_message: canMessage(i),
   });
   const order = (a: RunInfo, b: RunInfo) =>
     STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.data.run.started_at < b.data.run.started_at ? 1 : -1);
@@ -919,6 +966,11 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
   const alerts: Alert[] = [
     ...inbox.map((x) => ({ id: x.id, kind: "needs_you" as const, text: end(`Needs you: ${x.who}, ${q(x.run_name)}: ${x.title}`) })),
     ...interactive.filter((i) => brokenNow(i, interactive)).map((i) => ({ id: `broken:${i.id}`, kind: "broken" as const, text: `Broken: ${q(i.name)}: ${i.reason}.` })),
+    // A hook that reports itself broken (deliver.sh when it can't read the message log), while the run is open.
+    ...interactive
+      .filter((i) => isRunning(i.data))
+      .flatMap((i) => i.data.messages.filter((m) => m.type === "notify" && m.body.level === "broken" && typeof m.body.text === "string").slice(-1).map((m) => ({ i, m })))
+      .map(({ i, m }) => ({ id: `broken:${m.id}`, kind: "broken" as const, text: end(`Broken: ${q(i.name)}: ${cutWords(m.body.text as string, 300)}`) })),
   ];
   if (stats.cap_warning && costToday)
     alerts.push({ id: `cap:${today}`, kind: "cap", text: `Today's cost is ${money(costToday.usd)}, ${Math.round((costToday.usd / DAILY_CAP) * 100)}% of the ${money(DAILY_CAP)} daily cap.` });
