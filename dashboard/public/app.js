@@ -48,6 +48,7 @@ const $ = (id) => document.getElementById(id);
 const clear = (node) => node.replaceChildren();
 const money = (v) => (Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const costPrefix = (c) => (c.partial ? "≥ " : c.estimated ? "≈ " : "");
 
 function badge(status, small) {
   const [word, icon, cls] = STATUS[status] || STATUS.not_started;
@@ -148,7 +149,7 @@ function renderLive() {
   } else if (view?.stats.cap_warning) {
     const s = view.stats;
     banner.className = "banner cap";
-    banner.textContent = `Today's cost is ${s.cost_today.estimated ? "about " : ""}${money(s.cost_today.usd)}, ${Math.round((s.cost_today.usd / s.daily_cap) * 100)}% of the ${money(s.daily_cap)} daily cap.`;
+    banner.textContent = `Today's cost is ${s.cost_today.partial ? "at least " : s.cost_today.estimated ? "about " : ""}${money(s.cost_today.usd)}, ${Math.round((s.cost_today.usd / s.daily_cap) * 100)}% of the ${money(s.daily_cap)} daily cap.`;
     banner.hidden = false;
   } else banner.hidden = true;
 }
@@ -224,7 +225,7 @@ function renderStats() {
   const box = $("stats");
   clear(box);
   const kind = source === "eval" ? "practice runs" : "runs";
-  box.append(stat("Runs today", String(s.runs_today), `${kind} since midnight${s.runs_earlier ? ` · ${s.runs_earlier} earlier` : ""}`));
+  box.append(stat("Runs today", String(s.runs_today), `${kind.replace(/^(\w+) runs$/, (m, w) => (s.runs_today === 1 ? `${w} run` : m))} since midnight${s.runs_earlier ? ` · ${s.runs_earlier} earlier` : ""}`));
   box.append(
     s.finished_today
       ? stat("Passed today", `${Math.round((s.passed_today / s.finished_today) * 100)}%`, `${s.passed_today} of ${plural(s.finished_today, "finished run")} · ${s.failed_today} failed`)
@@ -234,11 +235,13 @@ function renderStats() {
   box.append(
     c
       ? stat("Cost today", money(c.usd), `of the ${money(s.daily_cap)} daily cap · all runs${s.cost_not_recorded ? ` · ${s.cost_not_recorded} not recorded` : ""}`, {
-          prefix: c.estimated ? "about " : "",
+          prefix: c.partial ? "at least " : c.estimated ? "about " : "",
           share: c.usd / s.daily_cap,
           warn: s.cap_warning,
         })
-      : stat("Cost today", "$0", `of the ${money(s.daily_cap)} daily cap · no cost recorded today`, { share: 0 }),
+      : s.cost_not_recorded
+        ? stat("Cost today", "–", `of the ${money(s.daily_cap)} daily cap · not recorded yet for ${plural(s.cost_not_recorded, "run")} today`, { share: 0 })
+        : stat("Cost today", "$0", `of the ${money(s.daily_cap)} daily cap · no runs today`, { share: 0 }),
   );
   box.append(stat("Waiting on you", String(s.waiting), s.waiting ? "see Needs you" : "nothing to answer"));
 }
@@ -248,7 +251,7 @@ function queueCard(item, reference) {
   const rq = el("div", { class: "rq" });
   rq.append(el("b", {}, `${item.who} · ${item.run_name}`), el("span", {}, item.title), el("small", {}, `asked ${when(item.asked_at)}${reference ? " · run ended, no answer needed" : ""}`));
   const ra = el("div", { class: "ra" });
-  const btn = el("button", { type: "button", class: `btn${reference ? " ghost" : ""}` }, "Review");
+  const btn = el("button", { type: "button", class: `btn${reference ? " ghost" : ""}` }, reference ? "View" : "Review");
   btn.addEventListener("click", () => openReview(item));
   ra.append(riskBadge(item.risk), btn);
   a.append(rq, ra);
@@ -288,17 +291,17 @@ function openReview(item) {
   d.append(rr);
   const dl = el("dl", { class: "ask" });
   for (const [k, v] of [
-    ["What to do", item.action],
+    [item.practice ? "What it asked for" : "What to do", item.action],
     ["Why", item.why],
-    ["What changes", item.what_changes],
+    [item.practice ? "What would change" : "What changes", item.what_changes],
     ["How to undo", item.undo],
-    ["If you don't", item.if_not],
+    ...(item.practice ? [] : [["If you don't", item.if_not]]),
   ]) dl.append(el("dt", {}, k), el("dd", {}, v));
   d.append(dl);
   if (item.questions.length) {
     d.append(el("p", { class: "kick" }, `The ${item.who.toLowerCase()}'s ${plural(item.questions.length, "question")}, in their words`));
     const ol = el("ol", { class: "qlist" });
-    for (const q of item.questions) ol.append(el("li", {}, q.text));
+    for (const q of item.questions) ol.append(el("li", {}, q.text.replace(/`/g, "")));
     d.append(ol);
   }
   d.append(el("p", { class: "later" }, item.practice ? "In your own runs, this is where you'll answer: accept, change, reply or decline." : "Answering from this page comes in the next update. For now, answer the team lead in Claude."));
@@ -411,8 +414,8 @@ function runsTable(rows, empty) {
     name.append(el("b", {}, r.name), el("small", {}, r.reason));
     const cost = el("td", { class: "num" });
     if (r.cost) {
-      cost.append(el("span", { class: "cost" }, `${r.cost.estimated ? "≈ " : ""}${money(r.cost.usd)}`), bar(r.cost.usd / 5, r.cost.usd > 5));
-      if (r.cost.estimated) cost.title = "Estimated from the team's logs";
+      cost.append(el("span", { class: "cost" }, `${costPrefix(r.cost)}${money(r.cost.usd)}`), bar(r.cost.usd / 5, r.cost.usd > 5));
+      if (r.cost.estimated) cost.title = r.cost.partial ? "Finished agents only, so far; the team lead's share is added when it stops" : "Estimated from the team's logs";
     } else cost.textContent = "not recorded";
     const status = el("td");
     status.append(badge(r.status, true));
@@ -489,11 +492,11 @@ function renderDetails() {
     const m = el("div", { class: "meters" });
     const c = d.cost;
     m.append(
-      meter(c?.estimated ? "Cost (estimated)" : "Cost", c ? c.usd : null, c?.cap, { text: c ? `${c.estimated ? "≈ " : ""}${money(c.usd)}` : "", capText: c?.cap ? `${money(c.cap)} cap` : "" }),
+      meter(c?.estimated ? "Cost (estimated)" : "Cost", c ? c.usd : null, c?.cap, { text: c ? `${costPrefix(c)}${money(c.usd)}` : "", capText: c?.cap ? `${money(c.cap)} cap` : "" }),
     );
     if (d.kind !== "task") m.append(meter("Turns", d.turns ? d.turns.n : null, d.turns?.cap, { text: d.turns ? String(d.turns.n) : "", capText: d.turns?.cap ? String(d.turns.cap) : "" }));
     box.append(m);
-    box.append(el("p", { class: "cap" }, "A turn is one round of work: the agent asks the model, then a tool answers. A run stops at 80 turns or $5. ≈ means estimated from the team's logs, which can read a little low."));
+    box.append(el("p", { class: "cap" }, "A turn is one round of work: the agent asks the model, then a tool answers. A run stops at 80 turns or $5. ≈ means estimated from the team's logs, which can read a little low. ≥ means only finished agents are counted so far."));
   }
   const tech = el("details", { class: "tech" });
   tech.append(el("summary", {}, "Technical details: ids, branch, raw log"));

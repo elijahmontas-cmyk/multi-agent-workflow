@@ -108,6 +108,7 @@ table.runs { width: 100%; border-collapse: collapse; margin-top: 12px; font-size
 .runs td small { color: var(--muted); font-size: 12.5px; }
 .runs tbody tr { cursor: pointer; }
 .runs tbody tr:hover td, .runs tr[aria-selected="true"] td { background: var(--soft); }
+.runs tbody tr:hover .bar, .runs tr[aria-selected="true"] .bar { background: var(--card); }
 .runs tr:last-child td { border-bottom: 0; }
 .runs .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chev { color: var(--muted); font-size: 18px; text-align: right; }
@@ -149,7 +150,7 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
 
 /* Activity */
 .feed { list-style: none; margin: 10px 0 0; padding: 0; }
-.feed li { display: grid; grid-template-columns: 22px 128px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.feed li { display: grid; grid-template-columns: 22px 100px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .feed li:first-child { border-top: 0; }
 .feed .ring { width: 18px; height: 18px; font-size: 10px; margin-top: 2px; }
 .ft { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

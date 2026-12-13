@@ -61,7 +61,7 @@ test("practice runs: statuses, names and reasons on the 9 saved runs", () => {
     ["Add clamp (run 1)", "passed", false],
   ]);
   assert.match(v.runs[0].reason, /^the planner hit an error and stopped, twice/);
-  assert.equal(v.runs[1].reason, "asked 5 questions, as this practice is meant to");
+  assert.equal(v.runs[1].reason, "stopped to ask 5 questions (this practice expects that)");
   // Billed cost from results.jsonl, so not an estimate.
   assert.ok(Math.abs((v.runs[2].cost?.usd ?? 0) - 1.0001858) < 1e-9);
   assert.deepEqual([v.runs[2].cost?.estimated, v.runs[2].turns], [false, 23]);
@@ -251,4 +251,12 @@ test("the daily cap: cost today counts every run today, and warns from 80% of $2
   // Tomorrow, today's spend no longer counts.
   const tomorrow = buildView([...loadRuns(loc(8)), ...loadRuns(saved)], { source: "interactive", now: new Date("2026-12-14T09:00:00Z"), dayOf: utcDay });
   assert.equal(tomorrow.stats.cap_warning, false);
+});
+
+test("mid-run, before the lead's first Stop, the cost is the finished agents' sum, marked partial", () => {
+  const agent = { ts: "2026-12-13T15:10:00Z", event: "AgentUsage", agent_id: "p1", agent_type: "architect", responses: 3, turns: 4, cost_usd: 0.32, unpriced: [] };
+  const v = view(liveRepo({ usage: [agent] }));
+  assert.deepEqual(v.runs[0].cost, { usd: 0.32, estimated: true, partial: true });
+  const unpriced = view(liveRepo({ usage: [agent, { ...agent, agent_id: "b1", cost_usd: null, unpriced: ["claude-new"] }] }));
+  assert.equal(unpriced.runs[0].cost, null, "one agent without a price: not recorded, not a smaller number");
 });

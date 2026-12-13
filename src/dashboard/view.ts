@@ -37,6 +37,8 @@ export interface Money {
   usd: number;
   /** True when the number comes from the team's logs, false when it is what Claude Code reported. */
   estimated: boolean;
+  /** True while only finished agents are counted: the lead's share comes with its first Stop. */
+  partial?: boolean;
 }
 
 export interface Card {
@@ -212,6 +214,12 @@ interface RunInfo {
 function runCost(r: RunData): Money | null {
   if (r.result?.cost_usd != null) return { usd: r.result.cost_usd, estimated: false };
   if (r.usage.run?.cost_usd != null) return { usd: r.usage.run.cost_usd, estimated: true };
+  // Under claude -p the lead's Stop comes only at the end, so mid-run only finished agents have
+  // a cost. Their sum is a floor, shown as "at least".
+  const agents = Object.values(r.usage.agents);
+  if (!r.usage.run && agents.length && agents.every((a) => a.cost_usd != null)) {
+    return { usd: agents.reduce((s, a) => s + (a.cost_usd ?? 0), 0), estimated: true, partial: true };
+  }
   return null;
 }
 
@@ -257,7 +265,7 @@ function classify(r: RunData, practice: boolean, pending: MessageEvent[]): { sta
   if (asking) {
     const n = plural(r.plan.questions.length, "question");
     return practice
-      ? { status: "stopped", reason: `asked ${n}, as this practice is meant to`, broken: false }
+      ? { status: "stopped", reason: `stopped to ask ${n} (this practice expects that)`, broken: false }
       : { status: "needs_you", reason: `the planner has ${n} for you`, broken: false };
   }
   if (blocked.length > 0) {
@@ -336,7 +344,7 @@ function sentences(info: RunInfo): ActivityItem[] {
       add(e, ok ? "passed" : "failed", `the reviewer ${ok ? "passed" : "failed"} ${title} on try ${reviewTry(a, rv)} of ${REVIEW_TRIES}.`);
     } else if (e.event === "StopFailure") add(e, "failed", `${failureReason([e])}.`);
     else if (e.event === "SessionEnd" && !e.agent_id) {
-      const c = info.cost ? `, ${info.cost.estimated ? "about " : ""}${money(info.cost.usd)} of its ${money(RUN_COST_CAP)} cap` : "";
+      const c = info.cost ? `, ${info.cost.partial ? "at least " : info.cost.estimated ? "about " : ""}${money(info.cost.usd)} of its ${money(RUN_COST_CAP)} cap` : "";
       add(e, info.status, `the run ended: ${statusWord(info.status).toLowerCase()}${c}.`);
     }
   }
@@ -360,7 +368,7 @@ function buildRun(info: RunInfo, details: Record<string, Details>): MapNode[] {
   for (const a of agents) if (a.type === "reviewer" && a.taskId) reviewersByTask.set(a.taskId, [...(reviewersByTask.get(a.taskId) ?? []), a]);
 
   nodes.push({ id: projectNode, col: 0, parent: null, status: info.status, label: projectName(r.run.project), sub: info.practice ? "practice run" : "your run" });
-  const costText = info.cost ? `${info.cost.estimated ? "about " : ""}${money(info.cost.usd)}` : "";
+  const costText = info.cost ? `${info.cost.partial ? "at least " : info.cost.estimated ? "about " : ""}${money(info.cost.usd)}` : "";
   nodes.push({ id: runNode, col: 1, parent: projectNode, status: info.status, label: info.name, sub: [statusWord(info.status), costText].filter(Boolean).join(" · ") });
 
   const live = isRunning(r);
@@ -432,13 +440,16 @@ function buildRun(info: RunInfo, details: Record<string, Details>): MapNode[] {
       reason: "",
       goal: "Plans the run, hands out tasks and routes the work.",
       now: live ? "Working." : "Done.",
-      last_result: cut(leadEvents.filter((e) => e.last_message).at(-1)?.last_message || info.reason, 600),
+      last_result: cap1(info.reason) + ".",
       review: null,
       cost: lc != null ? { usd: lc, estimated: true, cap: null } : null,
       turns: info.turns != null ? { n: info.turns, cap: TURN_CAP } : null,
       started_at: leadEvents[0]?.ts ?? "",
       ended_at: live ? "" : (leadEvents.at(-1)?.ts ?? ""),
-      technical: [["Session events", String(leadEvents.length)]],
+      technical: [
+        ["Session events", String(leadEvents.length)],
+        ["Last message", cut(leadEvents.filter((e) => e.last_message).at(-1)?.last_message ?? "", 600) || "not recorded"],
+      ],
       events: leadEvents.slice(-12).map(fmtEvent),
     };
   }
@@ -465,7 +476,17 @@ function buildRun(info: RunInfo, details: Record<string, Details>): MapNode[] {
               ? `Checks ${task ? q(plainTitle(task.title)) : "the work"} against the plan.`
               : "Works on part of the run.",
       now: a.started && !a.stopped ? (live ? "Working." : "Stopped when the run ended.") : "Done.",
-      last_result: stop?.last_message ? cut(stop.last_message, 600) : statusWord(st) + ".",
+      last_result: !stop
+        ? statusWord(st) + "."
+        : st === "failed"
+          ? "Failed."
+          : a.type === "architect"
+            ? "Wrote the plan."
+            : a.type === "implementer"
+              ? "Finished the work and sent it to review."
+              : a.type === "reviewer"
+                ? r.reviews[a.taskId]?.result === "pass" ? "Passed the work." : "Sent the work back."
+                : "Done.",
       review: a.type === "reviewer" && task ? { attempt: reviewTry(a, rv), of: REVIEW_TRIES, text: r.reviews[task.task_id]?.result === "pass" && rv.at(-1) === a ? "passed" : rv.at(-1) === a && !r.reviews[task.task_id] ? "not finished" : "failed" } : null,
       cost: u?.cost_usd != null ? { usd: u.cost_usd, estimated: true, cap: null } : null,
       turns: u?.turns != null ? { n: u.turns, cap: null } : null,
@@ -477,6 +498,7 @@ function buildRun(info: RunInfo, details: Record<string, Details>): MapNode[] {
         ["Task", a.taskId || "none"],
         ["Branch", task?.agent_id === a.id && task.branch ? task.branch : "not recorded"],
         ["Model responses", u?.responses != null ? String(u.responses) : "not recorded"],
+        ["Last message", stop?.last_message ? cut(stop.last_message, 600) : "not recorded"],
       ],
       events: a.events.slice(-12).map(fmtEvent),
     };
@@ -696,7 +718,7 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
   const allToday = infos.filter((i) => dayOf(i.data.run.started_at) === today);
   const costs = allToday.map((i) => i.cost);
   const known = costs.filter((c): c is Money => c !== null);
-  const costToday: Money | null = known.length ? { usd: known.reduce((s, c) => s + c.usd, 0), estimated: known.some((c) => c.estimated) } : null;
+  const costToday: Money | null = known.length ? { usd: known.reduce((s, c) => s + c.usd, 0), estimated: known.some((c) => c.estimated), partial: known.some((c) => c.partial) } : null;
   const stats: Stats = {
     runs_today: todays.length,
     runs_earlier: mine.length - todays.length,

@@ -101,7 +101,7 @@ The page (phase 2) shows six statuses, each with an icon, a word and an Okabe-It
 | Passed | passed |
 | Failed | failed. A run whose agent hit `StopFailure` is also **broken**: it shows in "Is anything broken?" until a later run of the same goal passes. |
 | Needs you | your own runs only: a pending request (below), a blocked task, or a run that ended with its plan still `DRAFT` with questions |
-| Stopped | blocked practice runs ("graded by owner" stays its own wording); a practice run that ended with its plan `DRAFT` ("asked N questions, as this practice is meant to"); a run whose tasks never started; an earlier run with only its log |
+| Stopped | blocked practice runs ("graded by owner" stays its own wording); a practice run that ended with its plan `DRAFT` ("stopped to ask N questions (this practice expects that)"); a run whose tasks never started; an earlier run with only its log |
 | Not started | a task not started yet |
 
 Practice (eval) runs never show **Needs you** and never alert: a blocked practice task shows as Failed, and their questions are listed "for reference" in the Needs-you panel.
@@ -120,6 +120,8 @@ Every field and event below was checked against the docs (https://code.claude.co
 - **How close it is:** on 6 of the 9 saved runs, the sum equals the `total_cost_usd` Claude Code billed (within 1%). On the other 3 it is lower: by 2.2% and 2.7% on two runs whose transcripts are missing some output tokens (cause unknown), and by 36% on the run that was cut off. It was never higher. So:
   - when `results.jsonl` has a run's billed cost (practice runs), the page uses that;
   - otherwise it shows the `usage.sh` sum, marked "≈" and "estimated from the team's logs, which can read a little low".
+  - before the run's first `RunUsage` line (under `claude -p` the lead's `Stop` comes only at the end), it shows the sum of the finished agents' `AgentUsage` lines, marked "≥" / "at least". If any of them has no price, the run's cost is "not recorded".
+- **Live check (2026-12-13, eval run `20261213T170224Z-7e336c`, task clamp):** the `RunUsage` line on `Stop` and on `SessionEnd` both said $1.0619386 and 23 turns, exactly the `total_cost_usd` and `num_turns` Claude Code reported.
 - **Synchronous, with a timeout:** registered without `async` (`SubagentStop` and `Stop` timeout 30 s, `SessionEnd` 10 s), because under `claude -p` async hooks still running at teardown are cancelled. It took 0.54 s on the largest saved transcript (41 MB).
 - **Not used:** the status line's `cost.total_cost_usd` (only in an interactive terminal); OpenTelemetry `claude_code.api_request` events (they need a collector; a console-exporter probe printed nothing under `-p`); the `cost-state` line at the end of a transcript (undocumented).
 
