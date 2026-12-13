@@ -239,7 +239,13 @@ export function plainTitle(title: string): string {
 /** A short name for a run, from its goal: "add a pure function clamp(n, ...) in src/..." -> "Add clamp". */
 export function shortName(goal: string, runId: string): string {
   let s = goal.trim();
-  if (!s) return `Run ${runId}`;
+  if (!s) {
+    // No goal recorded (an earlier run known only from its logs): name it by when it started.
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(runId);
+    if (!m) return `Run ${runId}`;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+    return `Run started ${d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+  }
   const stop = s.search(/\(|,|:|;|\. | in src\/| for the | with | that | from /);
   if (stop > 0) s = s.slice(0, stop);
   s = s.replace(/^add (a |an )?(pure )?(function|helper|method) /i, "add ");
