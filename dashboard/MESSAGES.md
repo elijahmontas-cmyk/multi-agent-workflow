@@ -13,6 +13,8 @@ Every message between the owner and the agent team, in both directions, is one e
 
   It validates the event, takes a lock (`mkdir`, as `event-log.sh` does for the task graph) and appends one line. Nothing else writes the file. The page's server has no other write path (see `docs/dashboard-safety.md`).
 
+  Usage: `.claude/hooks/message.sh <type> [json]`. The JSON is the second argument (how agents call it, allowed as `Bash(.claude/hooks/message.sh *)`), or standard input when there is none (how the server calls it, with no shell). Fields it sets itself, ignoring any given: `v`, `id` (`m-<yyyymmddThhmmssZ>-<6 hex>`), `ts`, `task_state`, and for a request `revision` and `body_hash`. `run_id` defaults to the open run in `run.json`; `from` and `to` default by type. It prints the new id.
+
 ## One event
 
 ```json
@@ -40,13 +42,13 @@ Every message between the owner and the agent team, in both directions, is one e
 
 | Type | From → to | Body | Owner sees |
 |---|---|---|---|
-| `notify` | team → owner | `{"text","level":"info"\|"broken"}` | A line in Activity. `broken` also raises the Broken alert. |
+| `notify` | team → owner | `{"text","level":"info"\|"broken","wait_until"}` | A line in Activity. `broken` also raises the Broken alert. `wait_until` (set by the delivery hook while it waits) shows "Still waiting for you. The run pauses at …" on the open requests. |
 | `question` | team → owner | `{"revision","body_hash","summary","text","options":[{"label","effect"}],"default","action","risk","why","what_changes","undo"}` | An item in **Needs you** |
 | `review_request` | team → owner | `{"revision","body_hash","summary","what","action","risk","why","what_changes","undo"}` | An item in **Needs you**, asking for approval |
 | `reply` | owner → team | `{"decision":"approve"\|"edit"\|"reply"\|"decline","text","edited"}` | Their decision, timestamped, in the item and in History |
 | `direction` | owner → team or one agent | `{"text"}` | Their free-form message (phase 4) |
 | `stop_request` | owner → team | `{"mode":"after_step"\|"now","confirmed":true}` | Their stop, then its result |
-| `delivered` | hook → (record) | `{"to_agent_id","via":"PostToolUse"\|"Stop"\|"SessionStart"\|"SIGINT","pid"}` | "Delivered" on the message |
+| `delivered` | hook → (record), `from.role` is `hook` | `{"to_agent_id","via":"PostToolUse"\|"Stop"\|"SessionStart"\|"SIGINT","pid"}` | "Delivered" on the message |
 | `read` | agent → owner | `{"agent_id"}` | "Read" on the message |
 | `acted_on` | agent → owner | `{"agent_id","text"}` | "Acted on: …" on the message |
 
@@ -86,16 +88,19 @@ The state comes from the events. Nothing is stored twice.
 
 ## How messages reach the team
 
-The mechanism is chosen in `docs/dashboard-talkback-options.md`. In short:
-- the hooks that already run in every session hand each new owner event to the agent it's for, as context;
-- a Stop hook keeps a run open while it waits for the owner's answer to a question.
+The mechanism is chosen in `docs/dashboard-talkback-options.md`. It is `.claude/hooks/deliver.sh`, on the lead only (an event with an `agent_id` is a subagent's, and is ignored):
+
+- **PostToolUse:** each valid `reply` not yet delivered, and each `stop_request` with mode `after_step`, goes to the lead as `additionalContext`, which the docs say is wrapped in a system reminder. `delivered` is appended first, so each is handed over once.
+- **Stop:** the same, as `{"decision":"block","reason":…}`, which the docs say Claude receives as the reason to continue. When nothing is to deliver, the run is your own (`source` `interactive`), no stop was asked, and a request is waiting, it appends a `notify` with `wait_until` and polls the log every 2 s for up to `DASHBOARD_ANSWER_WAIT` seconds (default 1500; the hook's timeout is 1800). With no answer by then it appends "No answer came in time, so the run paused. Its questions stay in Needs you." and lets the lead stop.
+- **The text the lead gets** starts "Message m-… from the owner", names the request it answers, and ends with the two commands to run: `message.sh read` and then `message.sh acted_on` with what it did.
+- **Limits from the docs:** after stop hooks continue a turn eight times in a row, Claude Code ends it anyway (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` overrides that). Practice runs never wait; their questions show for reference.
 
 ## Rollout
 
 | Phase | Writers | What the page does |
 |---|---|---|
 | 2 | none new | Shows **Needs you** from what exists: blocked tasks, broken runs, and a run that ended waiting for answers (only for your own runs: a practice run that ends waiting shows as Stopped, for reference). For that last case it uses the lead's last message, which `event-log.sh` will keep from the Stop hook's `last_assistant_message`. The log format above is read, but nothing writes it yet. |
-| 3 | `message.sh` for the team (`question`, `review_request`, `notify`, `read`, `acted_on`); the server for the owner (`reply`, `stop_request`); the delivery hooks (`delivered`) | Answer, approve, edit, decline, stop. |
+| 3 (built) | `message.sh` for the team (`question`, `review_request`, `notify`, `read`, `acted_on`); the server for the owner (`reply`, `stop_request`, and `delivered` via `SIGINT` for Stop now); `deliver.sh` (`delivered`, `notify`) | Answer, approve, edit, decline, stop, and **Your decisions** with sent, delivered, read and acted on. |
 | 4 | the server (`direction`) | Free-form messages to the lead or one agent, with sent, delivered, read and acted on, and a History page. |
 
 ## Example: the money run, phase 3

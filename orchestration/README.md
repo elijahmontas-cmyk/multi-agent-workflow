@@ -44,6 +44,8 @@ CLAUDE.md                                  rules summary, points here
 .claude/hooks/run-record.sh                opens and ends a run in orchestration/run.json (SessionStart/SessionEnd hook for the orchestrator; also run by evals/run.sh and the audit skills)
 .claude/hooks/event-log.sh                 background hook on every event: one line per event in orchestration/logs/<run_id>.jsonl; links each implementer to its task
 .claude/hooks/usage.sh                     SubagentStop/Stop/SessionEnd hook: appends each agent's and the run's cost and turns to the same log (dashboard/CONTRACT.md)
+.claude/hooks/message.sh                   the one writer of orchestration/messages/<run_id>.jsonl: questions to the owner, answers, receipts (dashboard/MESSAGES.md)
+.claude/hooks/deliver.sh                   PostToolUse/Stop hook for the lead: hands over the owner's answers and stops once; at Stop waits for an answer in your own runs
 .claude/agents/{orchestrator,architect,implementer,reviewer}.md
 orchestration/run.json             the current run: run_id, project, goal, source (gitignored)
 orchestration/logs/<run_id>.jsonl  the run's event log (gitignored); no-run.jsonl for events outside a run
