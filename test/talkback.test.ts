@@ -453,3 +453,21 @@ test("a run you stopped shows as Stopped, not broken, and its open questions no 
     assert.deepEqual(v.alerts, [], `${mode}: no alert`);
   }
 });
+
+test("an agent cut off when the run ended shows as Stopped, never Passed", { skip }, async () => {
+  const { buildView } = await import("../src/dashboard/view.ts");
+  const dir = project({ ended: "2026-12-13T15:05:00Z" });
+  const logFile = join(dir, "orchestration", "logs", `${RUN}.jsonl`);
+  const line = (o: Record<string, unknown>) => JSON.stringify({ run_id: RUN, ...o }) + "\n";
+  writeFileSync(
+    logFile,
+    readFileSync(logFile, "utf8") +
+      line({ ts: "2026-12-13T15:01:00Z", event: "SubagentStart", agent_id: "p1", agent_type: "architect" }) +
+      line({ ts: "2026-12-13T15:02:00Z", event: "SubagentStop", agent_id: "p1", agent_type: "architect" }) +
+      line({ ts: "2026-12-13T15:03:00Z", event: "SubagentStart", agent_id: "p2", agent_type: "architect" }) +
+      line({ ts: "2026-12-13T15:05:00Z", event: "SessionEnd", agent_id: "", agent_type: "orchestrator", detail: "other" }),
+  );
+  const v = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") });
+  assert.equal(v.details[`agent:${RUN}:p1`]?.status, "passed", "the planner that finished");
+  assert.equal(v.details[`agent:${RUN}:p2`]?.status, "stopped", "the planner that was cut off");
+});

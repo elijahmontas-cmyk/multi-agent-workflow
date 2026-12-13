@@ -337,6 +337,9 @@ function taskStatus6(t: TaskEntry, run: RunData, practice: boolean): Status {
 
 function agentStatus6(a: Agent, run: RunData, task: TaskEntry | undefined, reviewers: Agent[], practice: boolean): Status {
   if (a.events.some((e) => e.event === "StopFailure")) return "failed";
+  // Started, never finished, and the run is over (for example Stop now): it was cut off.
+  // Never show a pass that didn't happen.
+  if (a.started && !a.stopped && !isRunning(run)) return "stopped";
   const s = agentStatus(a, run, task, reviewers, runStatus(run));
   if (s === "running") return "working";
   if (s === "failed") return "failed";
