@@ -1,5 +1,6 @@
-// The dashboard's two ways to change what the team does: answering a request (POST /api/reply)
-// and stopping a run (POST /api/stop). Each rule here is in docs/dashboard-safety.md:
+// The dashboard's ways to change what the team does: answering a request (POST /api/reply),
+// stopping a run (POST /api/stop) and a free-form message to the team lead (POST /api/direction,
+// dashboard/MESSAGES.md "Free-form messages (phase 4)"). Each rule here is in docs/dashboard-safety.md:
 // - 3, 4: the server checks Origin and the secret token before it calls these;
 // - 5, 6: the only write is .claude/hooks/message.sh, started with execFile and a fixed argument
 //   list, no shell; the owner's text goes in as JSON on standard input;
@@ -19,6 +20,8 @@ import { movedOn, newestOf, requestState } from "./messages.ts";
 export const MESSAGE_SH = fileURLToPath(new URL("../../.claude/hooks/message.sh", import.meta.url));
 const RUN_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
 const DECISIONS = ["approve", "edit", "reply", "decline"] as const;
+/** The longest message, in characters (dashboard/MESSAGES.md, `direction`). */
+export const MESSAGE_MAX = 4000;
 
 export interface Outcome {
   status: number;
@@ -147,5 +150,18 @@ export function createTalkback(opts: TalkbackOptions) {
     return { status: 200, body: { ok: true, recorded: id, said: "Recorded, and the team was interrupted. Work in progress may be left unfinished." } };
   }
 
-  return { reply, stop };
+  /** POST /api/direction {run_id, text}: a message to the team lead of your open run. */
+  async function direction(input: Record<string, unknown>): Promise<Outcome> {
+    if ("to" in input || "agent_id" in input) return fail(400, "messages go to the team lead; messages to one agent come in a later update");
+    const r = ownRun(loc, input.run_id);
+    if (!("run" in r)) return r.status === 409 ? fail(409, "This run has ended, so a message can't reach it.") : r;
+    const text = typeof input.text === "string" ? input.text.trim() : "";
+    if (!text) return fail(400, "Write a message first.");
+    if (text.length > MESSAGE_MAX) return fail(400, `A message is at most ${MESSAGE_MAX} characters; this one has ${text.length}.`);
+    const id = await write("direction", { run_id: r.run.run_id, to: { role: "team" }, body: { text } });
+    if (typeof id !== "string") return id;
+    return { status: 200, body: { ok: true, recorded: id, said: "Sent. It arrives when the team lead next works." } };
+  }
+
+  return { reply, stop, direction };
 }

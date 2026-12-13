@@ -1,0 +1,1 @@
+add a pure function percent(part, whole) in src/percent.ts that returns part's share of whole as a percentage string such as "50%", and throws a RangeError when whole is 0 or when part or whole is NaN, with node:test tests in test/percent.test.ts. Keep it to a single task.

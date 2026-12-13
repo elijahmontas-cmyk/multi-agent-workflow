@@ -1,6 +1,6 @@
 // The dashboard's local web server, localhost-only (docs/dashboard-safety.md):
 // - it listens on a loopback address and refuses to start on any other;
-// - it answers GET and HEAD for a fixed list of paths, and POST only for /api/reply and /api/stop
+// - it answers GET and HEAD for a fixed list of paths, and POST only for /api/reply, /api/stop and /api/direction
 //   (talk-back, src/dashboard/talkback.ts). A POST needs this server's own Origin, a JSON body and
 //   the secret token: a random value the server makes at start, writes to a file only the owner
 //   can read (mode 0600, outside the repo) and puts in the page. With watchOnly, every POST is
@@ -23,6 +23,9 @@ import { buildGraph, SOURCES, type Graph, type Source } from "./graph.ts";
 import { loadRuns, type Locations } from "./load.ts";
 import { buildView, type View } from "./view.ts";
 import { createTalkback, type Outcome, type TalkbackOptions } from "./talkback.ts";
+
+/** The only paths that take a POST (docs/dashboard-safety.md). */
+const POSTS = ["/api/reply", "/api/stop", "/api/direction"];
 
 export const PUBLIC_DIR = fileURLToPath(new URL("../../dashboard/public/", import.meta.url));
 
@@ -151,8 +154,8 @@ export function startDashboard(opts: ServerOptions): Promise<Dashboard> {
   const server = createServer((req, res) => {
     if (!allowedHost(req)) return send(res, 403, "text/plain", "forbidden: the dashboard answers only localhost\n");
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
-    if (req.method === "POST" && (url.pathname === "/api/reply" || url.pathname === "/api/stop")) return void post(req, res, url.pathname);
-    if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "text/plain", "GET, or POST to /api/reply and /api/stop only\n");
+    if (req.method === "POST" && POSTS.includes(url.pathname)) return void post(req, res, url.pathname);
+    if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "text/plain", "GET, or POST to /api/reply, /api/stop and /api/direction only\n");
     if (url.pathname.startsWith("/api/") && !allowedOrigin(req)) return send(res, 403, "text/plain", "forbidden: wrong origin\n");
 
     if (url.pathname === "/") return send(res, 200, STATIC["/"][1], page());
@@ -194,7 +197,7 @@ export function startDashboard(opts: ServerOptions): Promise<Dashboard> {
     }
     if (typeof input !== "object" || input === null || Array.isArray(input)) return json(res, { status: 400, body: { ok: false, error: "send a JSON object" } });
     const body = input as Record<string, unknown>;
-    const out = await serial(() => (path === "/api/reply" ? talkback.reply(body) : talkback.stop(body)));
+    const out = await serial(() => (path === "/api/reply" ? talkback.reply(body) : path === "/api/stop" ? talkback.stop(body) : talkback.direction(body)));
     json(res, out);
     // Push the new state to open pages now, not at the next tick.
     for (const source of SOURCES) last.delete(source);

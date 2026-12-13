@@ -21,7 +21,8 @@
 #
 # Before the team starts, the run is opened in the copy's orchestration/run.json (source "eval",
 # the project from project.txt, the goal), so the event log tags every event with its run_id; it
-# is ended when the session exits.
+# is ended when the session exits. If the task has a message.txt, its line is then recorded as a
+# message from the owner to the team lead, which deliver.sh hands over at the lead's first step.
 #
 # The run's orchestration/ artifacts (run.json, the event log in logs/ and the message log in
 # messages/ included) are moved to
@@ -65,6 +66,13 @@ git init -q -b "$base" && touch .git/eval-team-copy && git add -A &&
 [[ -d "$repo/node_modules" ]] && { cp -c -R "$repo/node_modules" node_modules 2>/dev/null || cp -R "$repo/node_modules" node_modules; }
 
 run_id="$(CLAUDE_PROJECT_DIR="$copy" .claude/hooks/run-record.sh start --source eval --project "$project" --goal "$goal")" || exit 1
+
+# A task's message.txt is the owner's pre-recorded message to the team lead (dashboard/MESSAGES.md,
+# "The pre-recorded message eval task"): recorded before the team starts, delivered by deliver.sh.
+if [[ -s "$dir/message.txt" ]]; then
+  jq -nc --arg t "$(head -n 1 "$dir/message.txt")" '{to: {role: "team"}, body: {text: $t}}' |
+    CLAUDE_PROJECT_DIR="$copy" .claude/hooks/message.sh direction >/dev/null || { echo "could not record message.txt" >&2; exit 1; }
+fi
 
 "$claude" -p "Read orchestration/README.md and run the workflow for: $goal" \
   --agent orchestrator --permission-mode acceptEdits \

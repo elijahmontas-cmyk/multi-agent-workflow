@@ -6,7 +6,8 @@ A local web page for the agent team. In five seconds it answers: is anything bro
 - a list of runs by status, and health checks (audit runs);
 - the **Needs you** queue, each request with a risk badge and a panel where you answer it: approve the team's choice, pick another, reply in your own words, or decline;
 - **Stop after this step** and **Stop now** in the details of your open run, each confirmed first;
-- **Your decisions**, each with when it was sent, delivered, read and acted on;
+- **Message the team lead**, in the details of your open run: a free-form message that arrives at the lead's next step;
+- **Your decisions**, your answers, stops and messages, each with when it was sent, delivered, read and acted on;
 - the details of whatever you click, and an activity feed.
 
 ```bash
