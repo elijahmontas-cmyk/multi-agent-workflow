@@ -14,6 +14,10 @@ export interface Run {
   source: (typeof SOURCES)[number];
   started_at: string;
   ended_at: string;
+  /** The Claude Code process running the lead, recorded by run-record.sh --hook. Optional. */
+  pid?: number;
+  pid_started?: string;
+  pid_command?: string;
 }
 
 const FIELDS = ["run_id", "project", "goal", "source", "started_at", "ended_at"] as const;
@@ -40,6 +44,8 @@ export function checkRun(data: unknown, file = "run.json", final = false): Issue
     if (typeof data[f] !== "string") add(`${f} must be a string`);
   }
   if (issues.length > 0) return issues;
+  if ("pid" in data && !(Number.isInteger(data.pid) && (data.pid as number) > 0)) add("pid must be a positive whole number");
+  for (const f of ["pid_started", "pid_command"]) if (f in data && typeof data[f] !== "string") add(`${f} must be a string`);
 
   if (!/^\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(data.run_id as string)) {
     add(`run_id ${JSON.stringify(data.run_id)} is not <yyyymmddThhmmssZ>-<6 hex>, as run-record.sh makes it`);

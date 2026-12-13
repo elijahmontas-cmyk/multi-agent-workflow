@@ -6,11 +6,17 @@
 #   run-record.sh end
 #   run-record.sh --hook          (SessionStart / SessionEnd hook; acts only for the orchestrator)
 #
-# run.json: {"run_id","project","goal","source","started_at","ended_at"}
+# run.json: {"run_id","project","goal","source","started_at","ended_at"[,"pid","pid_started","pid_command"]}
 #   run_id      <UTC yyyymmddThhmmssZ>-<6 hex>, made here
 #   project     subscriber-website | content-marketing | audit, or "" until the orchestrator sets it
 #   source      interactive | eval
 #   ended_at    "" while the run is open
+#   pid, pid_started, pid_command
+#               the Claude Code process running the lead, set by --hook at SessionStart (also when
+#               an open run is kept, so a resumed session records its new process). pid is the
+#               hook's parent process; if that is a shell, its parent. pid_started and pid_command
+#               are "ps -o lstart=" and "ps -o comm=" for it, so a stop can check that the pid
+#               still belongs to the same process. Observed on Claude Code 2.1.346, not documented.
 #
 # start: if run.json holds an open run (no ended_at) from the same source, with the same project or
 # none set yet, it is kept and resumed, so a resumed session stays in its run. An open run of
@@ -78,6 +84,24 @@ start() {
   echo "$id"
 }
 
+# Records the Claude Code process in the open run (see "pid" above).
+record_pid() {
+  open_run || return 0
+  local pid="$PPID" comm=""
+  for _ in 1 2 3; do
+    comm="$(ps -o comm= -p "$pid" 2>/dev/null | sed 's/^ *//; s/ *$//')"
+    case "$(basename -- "${comm#-}")" in
+      sh | bash | zsh | dash) pid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')" ;;
+      *) break ;;
+    esac
+  done
+  [[ "$pid" =~ ^[0-9]+$ && -n "$comm" ]] || return 0
+  local started
+  started="$(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//; s/ *$//')"
+  jq --argjson pid "$pid" --arg st "$started" --arg c "$comm" '.pid = $pid | .pid_started = $st | .pid_command = $c' \
+    "$file" >"$file.tmp" && mv "$file.tmp" "$file"
+}
+
 end() {
   open_run || return 0
   jq --arg t "$(now)" '.ended_at = $t' "$file" >"$file.tmp" && mv "$file.tmp" "$file"
@@ -90,7 +114,7 @@ case "${1:-}" in
     [[ "$(jq -r '.agent_type // empty' <<<"$input" 2>/dev/null)" == "orchestrator" ]] || exit 0
     case "$(jq -r '.hook_event_name // empty' <<<"$input" 2>/dev/null)" in
       # An open run is kept: evals/run.sh opens the eval run before it starts the orchestrator.
-      SessionStart) open_run || start --source interactive >/dev/null ;;
+      SessionStart) { open_run || start --source interactive >/dev/null; } && record_pid ;;
       SessionEnd) end ;;
     esac
     exit 0

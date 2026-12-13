@@ -1,0 +1,8 @@
+{
+  "run_id": "20261213T154315Z-2f2260",
+  "project": "subscriber-website",
+  "goal": "add a pure function clamp(n, min, max) in src/clamp.ts that returns n limited to [min, max] and throws a RangeError when min > max or when min or max is NaN, with node:test tests in test/clamp.test.ts. Keep it to a single task.",
+  "source": "eval",
+  "started_at": "2026-12-13T15:43:15Z",
+  "ended_at": "2026-12-13T15:46:51Z"
+}

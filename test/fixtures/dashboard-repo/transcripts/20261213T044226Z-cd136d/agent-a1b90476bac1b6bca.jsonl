@@ -1,0 +1,35 @@
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7V9mMSxmAGnxxNzTza", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 281, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8832, "cache_creation": {"ephemeral_5m_input_tokens": 8832, "ephemeral_1h_input_tokens": 0}}}}
+{"type": "assistant", "message": {"id": "msg_011Chy7V9mMSxmAGnxxNzTza", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 281, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8832, "cache_creation": {"ephemeral_5m_input_tokens": 8832, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7V9mMSxmAGnxxNzTza", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 281, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8832, "cache_creation": {"ephemeral_5m_input_tokens": 8832, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7V9mMSxmAGnxxNzTza", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 281, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 8832, "cache_creation": {"ephemeral_5m_input_tokens": 8832, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VPsfaG4aKuxECXVBM", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 320, "cache_read_input_tokens": 8832, "cache_creation_input_tokens": 11743, "cache_creation": {"ephemeral_5m_input_tokens": 11743, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VPsfaG4aKuxECXVBM", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 320, "cache_read_input_tokens": 8832, "cache_creation_input_tokens": 11743, "cache_creation": {"ephemeral_5m_input_tokens": 11743, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VPsfaG4aKuxECXVBM", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 320, "cache_read_input_tokens": 8832, "cache_creation_input_tokens": 11743, "cache_creation": {"ephemeral_5m_input_tokens": 11743, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VPsfaG4aKuxECXVBM", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 320, "cache_read_input_tokens": 8832, "cache_creation_input_tokens": 11743, "cache_creation": {"ephemeral_5m_input_tokens": 11743, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VfLbXTm7wn7HXYHvv", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 279, "cache_read_input_tokens": 20575, "cache_creation_input_tokens": 3222, "cache_creation": {"ephemeral_5m_input_tokens": 3222, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VfLbXTm7wn7HXYHvv", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 279, "cache_read_input_tokens": 20575, "cache_creation_input_tokens": 3222, "cache_creation": {"ephemeral_5m_input_tokens": 3222, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VfLbXTm7wn7HXYHvv", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 279, "cache_read_input_tokens": 20575, "cache_creation_input_tokens": 3222, "cache_creation": {"ephemeral_5m_input_tokens": 3222, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VsybyKCFjhTaTsjNg", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 229, "cache_read_input_tokens": 23797, "cache_creation_input_tokens": 4637, "cache_creation": {"ephemeral_5m_input_tokens": 4637, "ephemeral_1h_input_tokens": 0}}}}
+{"type": "assistant", "message": {"id": "msg_011Chy7VsybyKCFjhTaTsjNg", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 229, "cache_read_input_tokens": 23797, "cache_creation_input_tokens": 4637, "cache_creation": {"ephemeral_5m_input_tokens": 4637, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7VsybyKCFjhTaTsjNg", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 229, "cache_read_input_tokens": 23797, "cache_creation_input_tokens": 4637, "cache_creation": {"ephemeral_5m_input_tokens": 4637, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7W6zwJjwrXE1G2ZcZb", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 119, "cache_read_input_tokens": 28434, "cache_creation_input_tokens": 694, "cache_creation": {"ephemeral_5m_input_tokens": 694, "ephemeral_1h_input_tokens": 0}}}}
+{"type": "assistant", "message": {"id": "msg_011Chy7W6zwJjwrXE1G2ZcZb", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 119, "cache_read_input_tokens": 28434, "cache_creation_input_tokens": 694, "cache_creation": {"ephemeral_5m_input_tokens": 694, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7WFascUpQwdKFordHR", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 4462, "cache_read_input_tokens": 29128, "cache_creation_input_tokens": 265, "cache_creation": {"ephemeral_5m_input_tokens": 265, "ephemeral_1h_input_tokens": 0}}}}
+{"type": "assistant", "message": {"id": "msg_011Chy7WFascUpQwdKFordHR", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 4462, "cache_read_input_tokens": 29128, "cache_creation_input_tokens": 265, "cache_creation": {"ephemeral_5m_input_tokens": 265, "ephemeral_1h_input_tokens": 0}}}}
+{"type":"user"}
+{"type": "assistant", "message": {"id": "msg_011Chy7YnFtyW7an3s7Hg8Yg", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 1099, "cache_read_input_tokens": 29393, "cache_creation_input_tokens": 4562, "cache_creation": {"ephemeral_5m_input_tokens": 4562, "ephemeral_1h_input_tokens": 0}}}}
+{"type": "assistant", "message": {"id": "msg_011Chy7YnFtyW7an3s7Hg8Yg", "model": "claude-opus-5-5", "usage": {"input_tokens": 2, "output_tokens": 1099, "cache_read_input_tokens": 29393, "cache_creation_input_tokens": 4562, "cache_creation": {"ephemeral_5m_input_tokens": 4562, "ephemeral_1h_input_tokens": 0}}}}

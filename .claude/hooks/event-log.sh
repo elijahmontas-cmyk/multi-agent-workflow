@@ -9,6 +9,9 @@
 #    "tool_name","tool_use_id","detail","cwd"}
 #   detail: a short summary, at most 200 characters: the Bash command, the file path, the
 #   subagent type and description, or the notification message. File contents are never logged.
+#   last_message: on Stop and SubagentStop only, the agent's last message
+#   (last_assistant_message), at most 600 characters. The dashboard uses it to say why a run
+#   ended, for example with questions for the owner. Empty on other events.
 #
 # task_id is found this way:
 #   - an implementer: the task whose agent_id in task-graph.json is this agent_id;
@@ -109,7 +112,9 @@ line="$(jq -c --argjson run "$run" --argjson g "$graph_json" '
         elif .source then .source
         elif .reason then .reason
         else "" end | cut),
-      cwd: (.cwd // "")
+      cwd: (.cwd // ""),
+      last_message: (if (.hook_event_name == "Stop" or .hook_event_name == "SubagentStop")
+        then (.last_assistant_message // "" | tostring | if length > 600 then .[0:600] + "…" else . end) else "" end)
     }' <<<"$input" 2>/dev/null)" || exit 0
 
 id="$(jq -r '.run_id // ""' <<<"$run")"

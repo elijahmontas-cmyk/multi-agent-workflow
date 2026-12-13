@@ -34,3 +34,10 @@ test("an open interactive run may have no project yet, but the final gate needs 
   assert.ok(final.some((m) => m.startsWith("project is not set")), final.join("; "));
   assert.ok(final.some((m) => m.startsWith("goal is not set")), final.join("; "));
 });
+
+test("the process fields run-record.sh adds at SessionStart are optional, and checked when present", () => {
+  assert.deepEqual(messages(run({ pid: 4242, pid_started: "Sun Dec 13 15:43:14 2026", pid_command: "claude" })), []);
+  assert.ok(messages(run({ pid: "4242" })).includes("pid must be a positive whole number"));
+  assert.ok(messages(run({ pid: 0 })).includes("pid must be a positive whole number"));
+  assert.ok(messages(run({ pid: 1, pid_command: 3 })).includes("pid_command must be a string"));
+});
