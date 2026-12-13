@@ -155,8 +155,11 @@ receipts() {
   while IFS= read -r ev; do
     [[ -n "$ev" ]] || continue
     id="$(jq -r '.id' <<<"$ev")"
-    said="$(grep -F -m 1 "$id" <<<"$report" | cut -c1-300)"
+    said="$(grep -F -m 1 "$id" <<<"$report")"
     [[ -n "$said" ]] || continue
+    # Keep the plain sentence: drop a leading list marker, a "notes:" style label and the message id.
+    said="$(ID="$id" perl -pe 's/^\s*[-*]?\s*(?:\*\*[^*]{1,30}\*\*\s*:?|[A-Za-z_ ]{1,20}:)?\s*\(?(?:Message\s+)?\Q$ENV{ID}\E\)?(?:\s+from the owner(?:, for you)?)?\s*[:.\x{2014}-]?\s+// or s/^\s*[-*]?\s*(?:\*\*[^*]{1,30}\*\*|[A-Za-z_ ]{1,20}):\s+(?=.*\Q$ENV{ID}\E)//; s/^\s+|\s+$//g' <<<"$said")"
+    said="$(cut -c1-300 <<<"${said:-$id}")"
     for type in read acted_on; do
       jq -nc --arg run "$run_id" --arg id "$id" --arg me "$me" --arg ty "$me_type" --arg said "$said" --arg type "$type" \
         '{run_id: $run, from: {role: "agent", agent_type: $ty, agent_id: $me}, refers_to: {id: $id, revision: null, body_hash: ""},

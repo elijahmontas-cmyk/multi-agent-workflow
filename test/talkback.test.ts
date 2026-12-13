@@ -666,7 +666,7 @@ test("deliver.sh at SubagentStop: read and acted on come from the agent's report
   const ignored = message(dir, "direction", { to: { role: "agent", agent_id: "b2" }, body: { text: "rename it" } }).id;
   deliver(dir, { hook_event_name: "PostToolUse", agent_id: "b1" });
   deliver(dir, { hook_event_name: "PostToolUse", agent_id: "b2" });
-  const report = `status: done\n${named}: added the comment "// Example: clamp(15, 0, 10) is 10." above clamp.\nfiles: src/clamp.ts`;
+  const report = `status: done\nnotes: Message ${named} from the owner, for you: added the comment "// Example: clamp(15, 0, 10) is 10." above clamp.\nfiles: src/clamp.ts`;
   const r = deliver(dir, { hook_event_name: "SubagentStop", agent_id: "b1", agent_type: "implementer", last_assistant_message: report });
   assert.equal(r.status, 0);
   assert.equal(r.out, "", "SubagentStop never blocks");
@@ -676,7 +676,7 @@ test("deliver.sh at SubagentStop: read and acted on come from the agent's report
     receipts.map((e) => [e.type, e.refers_to.id, e.from, e.body.via, e.body.agent_id, e.body.text ?? ""]),
     [
       ["read", named, { role: "agent", agent_type: "implementer", agent_id: "b1" }, "report", "b1", ""],
-      ["acted_on", named, { role: "agent", agent_type: "implementer", agent_id: "b1" }, "report", "b1", `${named}: added the comment "// Example: clamp(15, 0, 10) is 10." above clamp.`],
+      ["acted_on", named, { role: "agent", agent_type: "implementer", agent_id: "b1" }, "report", "b1", 'added the comment "// Example: clamp(15, 0, 10) is 10." above clamp.'],
     ],
   );
   deliver(dir, { hook_event_name: "SubagentStop", agent_id: "b1", agent_type: "implementer", last_assistant_message: report });

@@ -622,7 +622,9 @@ function canMessage(i: RunInfo): boolean {
 function agentName(r: RunData, agentId: string): string {
   const start = r.events.find((e) => e.agent_id === agentId && e.event === "SubagentStart");
   if (!start) return "one agent";
-  const task = r.tasks.find((t) => t.task_id === start.task_id);
+  // The start event may not carry the task yet; a later event of the same agent does.
+  const taskId = r.events.find((e) => e.agent_id === agentId && e.task_id)?.task_id ?? "";
+  const task = r.tasks.find((t) => t.task_id === taskId);
   return `the ${role(start.agent_type).toLowerCase()}${task ? ` on ${q(plainTitle(task.title))}` : ""}`;
 }
 
