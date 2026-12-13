@@ -188,7 +188,7 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
 .opts legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .opts label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-size: 14px; line-height: 1.4; }
 .opts input { margin-top: 3px; }
-.answer textarea { width: 100%; font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; resize: vertical; }
+.answer textarea, .message textarea { width: 100%; font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .result { font-size: 14px; margin: 10px 0 0; min-height: 1em; }
 .result.ok { color: var(--pass); font-weight: 600; }
@@ -204,3 +204,4 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
 .confirm h2 { margin: 0 0 10px; font-size: 19px; }
 .confirm p { margin: 6px 0; font-size: 14px; line-height: 1.45; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.message label.kick { display: block; margin-bottom: 8px; }
