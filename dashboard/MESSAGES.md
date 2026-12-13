@@ -128,6 +128,7 @@ The owner's decisions for phase 4 (2026-12-13) are numbered D1 to D6 below. The 
   - **Checked by probe:** the added context reaches the subagent, not the lead. A builder in a worktree has its hooks' `CLAUDE_PROJECT_DIR` set to the main checkout, so the hook finds the run's message log. Its `cwd` is the worktree.
 - **The text the agent gets** starts "Message m-… from the owner, for you". It ends by asking the agent to name that id in its final report and say what it did.
 - **Each agent's instructions must say to act on these messages.** In the probe, agents without that instruction refused the message as untrusted text in a tool result. Agents with it followed the message and named the id in their report. That was true on Sonnet; Haiku refused even with the instruction. Every team agent runs on Sonnet or Opus.
+- **If delivery breaks (PR 3):** when `jq` is missing, or fails reading the message log, `deliver.sh` says so on stderr and exits 1. The hooks docs call that a non-blocking error: the action proceeds, and the transcript shows a "hook failed" notice with the stderr. It also records one `notify` with `level` `"broken"`, which the page shows as a **Broken** alert while the run is open. If `jq` is missing, nothing can be recorded, so only the stderr notice shows.
 - **Never delivered:** if the run ends, or the agent finishes, before the message is delivered, it stays "sent". The page then says "Not delivered: the run ended first." or "Not delivered: the agent finished first."
 
 ### Receipts (D1)
@@ -180,7 +181,7 @@ Each PR changes code only after the one before it is approved (D3: one eval set 
 |---|---|---|
 | 2 | none new | Shows **Needs you** from what exists: blocked tasks, broken runs, and a run that ended waiting for answers (only for your own runs: a practice run that ends waiting shows as Stopped, for reference). For that last case it uses the lead's last message, which `event-log.sh` will keep from the Stop hook's `last_assistant_message`. The log format above is read, but nothing writes it yet. |
 | 3 (built) | `message.sh` for the team (`question`, `review_request`, `notify`, `read`, `acted_on`); the server for the owner (`reply`, `stop_request`, and `delivered` via `SIGINT` for Stop now); `deliver.sh` (`delivered`, `notify`) | Answer, approve, edit, decline, stop, and **Your decisions** with sent, delivered, read and acted on. |
-| 4 (PR 2 built: messages to the team lead, `message.txt`; PR 3 and 4 to come) | the server (`direction`); `deliver.sh` (`delivered`, and `read` and `acted_on` from an agent's final report); `run.sh` (a task's `message.txt`) | Free-form messages to the lead or one working agent, with sent, delivered, read and acted on, and the `/history` page. See "Free-form messages (phase 4)". |
+| 4 (PR 2 and 3 built: messages to the team lead and to one agent, `message.txt`; PR 4 to come) | the server (`direction`); `deliver.sh` (`delivered`, and `read` and `acted_on` from an agent's final report); `run.sh` (a task's `message.txt`) | Free-form messages to the lead or one working agent, with sent, delivered, read and acted on, and the `/history` page. See "Free-form messages (phase 4)". |
 
 ## Example: the money run, phase 3
 

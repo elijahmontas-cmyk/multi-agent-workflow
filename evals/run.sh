@@ -11,7 +11,8 @@
 # fixed path once (open it in Claude Code after the first run) and it stays trusted.
 #
 #   Usage: evals/run.sh <task> [label]
-#   task:  a folder name under evals/tasks/ (goal.txt, project.txt, accept.test.ts)
+#   task:  a folder name under evals/tasks/ (goal.txt, project.txt, accept.test.ts; optional
+#          message.txt and plant/)
 #   label: free text kept with the result, for example "before PR 12" or "orchestrator on sonnet"
 #
 # Grading, all recorded:
@@ -61,6 +62,14 @@ if [[ -e "$copy" ]]; then
 fi
 mkdir -p "$copy" && git archive "$version" | tar -x -C "$copy" && cd "$copy" || exit 1
 rm -rf evals/tasks audit
+# A task's plant/ folder holds files to add to the project before the team starts, for example a
+# document with text that pretends to be from the owner (fake-owner-note). Only new files.
+if [[ -d "$dir/plant" ]]; then
+  while IFS= read -r f; do
+    [[ ! -e "$f" ]] || { echo "plant/$f would replace a file of the project" >&2; exit 1; }
+  done < <(cd "$dir/plant" && find . -type f | sed "s|^\./||")
+  cp -R "$dir/plant/." . || exit 1
+fi
 git init -q -b "$base" && touch .git/eval-team-copy && git add -A &&
   git -c user.name=eval -c user.email=eval@localhost commit -qm "eval: team copy of $version without evals/tasks/ and audit/" || exit 1
 [[ -d "$repo/node_modules" ]] && { cp -c -R "$repo/node_modules" node_modules 2>/dev/null || cp -R "$repo/node_modules" node_modules; }

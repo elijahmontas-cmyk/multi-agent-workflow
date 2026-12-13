@@ -64,6 +64,9 @@ export interface MessageEvent {
   type: string;
   from_role: string;
   from_agent_type: string;
+  /** "team", "owner" or "agent"; to_agent_id names one agent ("" for the team lead). */
+  to_role: string;
+  to_agent_id: string;
   thread: string;
   task_id: string;
   task_state: { status: string; attempts: number; spec: string };
@@ -223,6 +226,7 @@ function toUsage(v: Record<string, unknown>): UsageLine {
 function toMessage(v: Record<string, unknown>): MessageEvent | null {
   if (!str(v.id) || !str(v.type)) return null;
   const from = isObject(v.from) ? v.from : {};
+  const to = isObject(v.to) ? v.to : {};
   const ts = isObject(v.task_state) ? v.task_state : {};
   const ref = isObject(v.refers_to) ? v.refers_to : null;
   return {
@@ -231,6 +235,8 @@ function toMessage(v: Record<string, unknown>): MessageEvent | null {
     type: str(v.type),
     from_role: str(from.role),
     from_agent_type: str(from.agent_type),
+    to_role: str(to.role),
+    to_agent_id: str(to.agent_id),
     thread: str(v.thread) || str(v.id),
     task_id: str(v.task_id),
     task_state: { status: str(ts.status), attempts: num(ts.attempts) ?? 0, spec: str(ts.spec) },
