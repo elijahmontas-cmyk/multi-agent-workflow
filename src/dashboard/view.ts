@@ -108,6 +108,8 @@ export interface Decision {
   state: OwnerState;
   times: Partial<Record<OwnerState, string>>;
   acted_text: string;
+  /** Who it went to: "the team lead", or "the builder on “Add clamp”". */
+  to_name: string;
   /** Why the team won't get it, for an answer to a request that changed or moved on. */
   problem: string;
 }
@@ -168,7 +170,8 @@ export interface RunRow {
 export interface ActivityItem {
   ts: string;
   run_id: string;
-  status: Status;
+  /** "you": something you sent, shown with its own neutral icon, not a status color. */
+  status: Status | "you";
   text: string;
 }
 
@@ -376,15 +379,18 @@ function sentences(info: RunInfo): ActivityItem[] {
   for (const a of agents.values()) if (a.type === "implementer" && a.taskId) builders.set(a.taskId, [...(builders.get(a.taskId) ?? []), a]);
 
   const out: ActivityItem[] = [];
-  const add = (e: { ts: string }, status: Status, text: string) => out.push({ ts: e.ts, run_id: info.id, status, text: `${info.name}: ${text}` });
+  const add = (e: { ts: string }, status: Status | "you", text: string) => out.push({ ts: e.ts, run_id: info.id, status, text: `${info.name}: ${text}` });
   for (const m of r.messages) {
     const summary = typeof m.body.summary === "string" ? q(cut(m.body.summary, 80)) : "";
     if (m.type === "question" || m.type === "review_request") add(m, info.practice ? "stopped" : "needs_you", end(`the team asked you ${summary || "a question"}`));
     else if (m.type === "notify" && typeof m.body.text === "string") add(m, m.body.level === "broken" ? "failed" : m.body.wait_until ? "needs_you" : "working", cutWords(m.body.text, 160));
     else if (m.type === "reply") add(m, "passed", "you answered the team.");
-    else if (m.type === "direction" && typeof m.body.text === "string") add(m, "working", end(`you messaged the team lead: ${q(cut(m.body.text, 120))}`));
+    else if (m.type === "direction" && typeof m.body.text === "string") add(m, "you", end(`you messaged ${toName(r, m)}: ${q(cutWords(m.body.text, 120))}`));
     else if (m.type === "stop_request") add(m, "stopped", m.body.mode === "now" ? "you stopped the run now." : "you asked the team to stop after this step.");
-    else if (m.type === "acted_on" && typeof m.body.text === "string") add(m, "passed", `the team lead acted on your message: ${cutWords(m.body.text, 300)}`);
+    else if (m.type === "acted_on" && typeof m.body.text === "string") {
+      const sent = r.messages.find((x) => x.id === m.refers_to?.id);
+      add(m, "passed", end(`${sent ? toName(r, sent) : "the team lead"} acted on your message: ${plainActed(m.body.text, m.refers_to?.id ?? "")}`));
+    }
   }
   for (const e of r.events) {
     const a = e.agent_id ? agents.get(e.agent_id) : undefined;
@@ -628,6 +634,20 @@ function agentName(r: RunData, agentId: string): string {
   return `the ${role(start.agent_type).toLowerCase()}${task ? ` on ${q(plainTitle(task.title))}` : ""}`;
 }
 
+/** Who a message went to, as the map names them. */
+function toName(r: RunData, m: MessageEvent): string {
+  return m.to_role === "agent" && m.to_agent_id ? agentName(r, m.to_agent_id) : "the team lead";
+}
+
+/** An agent's acted-on line for the owner: no leading "notes:" label or message id, cut at a word. */
+function plainActed(text: string, id: string): string {
+  let s = text.trim();
+  if (/^m-\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(id)) {
+    s = s.replace(new RegExp(`^[-*]?\\s*(?:\\*\\*[^*]{1,30}\\*\\*\\s*:?|[A-Za-z_ ]{1,20}:)?\\s*\\(?(?:Message\\s+)?${id}\\)?(?:\\s+from the owner(?:, for you)?)?\\s*[:.\u2014-]?\\s+`), "");
+  }
+  return cutWords(s, 300);
+}
+
 /** Why a message never got where it was going, or what its report left out. */
 function directionProblem(r: RunData, m: MessageEvent, state: OwnerState): string {
   const toAgent = m.to_role === "agent" && m.to_agent_id !== "";
@@ -645,8 +665,7 @@ function decisionsOf(info: RunInfo): Decision[] {
     .map((m) => {
       const p = ownerProgress(r, m);
       let text: string;
-      const agent = m.type === "direction" && m.to_role === "agent" && m.to_agent_id ? agentName(r, m.to_agent_id) : "";
-      if (m.type === "direction") text = end(`You told ${agent || "the team lead"}: ${q(cut(typeof m.body.text === "string" ? m.body.text : "", 300))}`);
+      if (m.type === "direction") text = end(`You told ${toName(r, m)}: ${q(cut(typeof m.body.text === "string" ? m.body.text : "", 300))}`);
       else if (m.type === "stop_request") text = m.body.mode === "now" ? "You stopped the run now." : "You asked the team to stop after this step.";
       else {
         const asked = r.messages.find((x) => x.id === m.refers_to?.id);
@@ -668,7 +687,7 @@ function decisionsOf(info: RunInfo): Decision[] {
         );
       }
       const problem = m.type === "reply" ? replyProblem(r, m) : m.type === "direction" ? directionProblem(r, m, p.state) : "";
-      return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, problem };
+      return { id: m.id, run_id: info.id, run_name: info.name, ts: m.ts, text, ...p, acted_text: p.acted_text ? plainActed(p.acted_text, m.id) : "", to_name: m.type === "direction" ? toName(r, m) : "the team lead", problem };
     });
 }
 

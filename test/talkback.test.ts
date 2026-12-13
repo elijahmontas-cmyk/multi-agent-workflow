@@ -701,6 +701,13 @@ test("the view: a working agent offers a message box; a message to it shows its 
   assert.equal(d(toB1)?.problem, "");
   assert.equal(d(toR1)?.problem, "Not delivered: the agent finished first");
   assert.equal(d(toR2)?.problem, "Delivered. The agent's report didn't mention it");
+  assert.equal(d(toB1)?.to_name, "the builder on “Add trim”");
+  const sent = v.activity.find((x) => x.text.includes("you messaged the builder"));
+  assert.equal(sent?.status, "you", "your own message has its own icon, not a status color");
+  message(dir, "acted_on", { from: { role: "agent", agent_type: "implementer", agent_id: "b1" }, refers_to: { id: toB1, revision: null, body_hash: "" }, body: { agent_id: "b1", via: "report", text: `notes: Message ${toB1} from the owner, for you: added the example comment.` } });
+  const v3 = buildView(loadRuns({ repo: dir, evalRuns: join(dir, "none") }), { source: "interactive", now: new Date("2026-12-13T15:10:00Z") }) as View;
+  assert.equal(v3.decisions.find((x) => x.id === toB1)?.acted_text, "added the example comment.");
+  assert.ok(v3.activity.some((x) => x.text.endsWith("the builder on “Add trim” acted on your message: added the example comment.")));
   const ended = project({ ended: "2026-12-13T15:20:00Z" });
   events(ended, started("b1"));
   const v2 = buildView(loadRuns({ repo: ended, evalRuns: join(ended, "none") }), { source: "interactive", now: new Date("2026-12-13T15:30:00Z") }) as View;

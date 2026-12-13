@@ -206,3 +206,4 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .message label.kick { display: block; margin-bottom: 8px; }
 .result:empty { display: none; }
+.ring.s-you { background: transparent; border: 2px solid var(--edge); color: var(--ink); }
