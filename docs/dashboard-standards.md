@@ -51,24 +51,36 @@ Every node, row, card and badge shows status as an **icon, a word and a color, a
   - Failed / Needs you under deuteranopia (ΔE 34). With orange `#E69F00` for Needs you it was ΔE 18, and a fresh reviewer with normal vision still mixed up the two, so Needs you uses yellow.
 
   The icon and word still tell every pair apart, which is why color is never used alone. Reddish purple `#CC79A7` was tried for Stopped and dropped: under deuteranopia it was almost the grey of Not started (ΔE 7).
-- Badge text meets WCAG AA (4.5:1): white text on Working and Stopped, and black text on the others (black on the yellow is 15.9:1). Map nodes use a light tint of the color, with the full color on the border and in the badge.
+- Badge text meets WCAG AA (4.5:1): white text on Working and Stopped, and black text on the others (black on the yellow is 15.9:1). Map nodes show the color as a status dot and a left edge, with the word next to it.
+- **Dark theme.** The six colors stay the same. Against the dark card (`#171C23`) each has at least 3:1 contrast, except black Stopped (1.2:1), so in the dark theme Stopped keeps its black fill and gets a light border (`#E8E8E8`, 14:1).
 
 ## 3. The page, top to bottom
 
-1. **Five-second summary**: the largest thing on the page. It answers three questions:
+**Feel: calm and polished.** Few words visible at once, generous spacing, big numbers. Detail is one click away, never in the way. Cards have rounded corners, a light border and plenty of padding.
+
+1. **Five-second summary**: three cards, the largest text on the page. Each answers one question:
    - Is anything broken?
    - Is anything waiting on me?
    - What is each agent doing right now?
 
-   An all-clear says so in words ("Nothing needs you. Nothing is broken.").
-2. **Needs you** inbox: every question, approval request and blocker. Related items are grouped (for example all the planner's questions for one run). Each item shows:
-   - the exact action asked for;
-   - why;
-   - what will change if the owner does it;
-   - how to undo it.
-3. **Team map**: a flat 2D map in layers, project → run → task → agent, read left to right. It never needs rotating or zooming to make sense. Next to it is a **list view** of runs and tasks grouped by status.
-4. **Activity**: newest first, one plain sentence per event, saying what happened and why ("The reviewer passed 'Add clamp' on the first try.").
-5. **Details**: clicking anything shows:
+   Each card is **one bold line plus at most one short sentence**. Everything else sits behind **More**. An all-clear says so in words ("Nothing is broken.").
+2. **Today in numbers**: a row of four big numbers under the summary, each with one small line under it:
+   - **Runs today**;
+   - **Passed today**, as a percentage, with "3 of 4 runs" under it;
+   - **Cost today**, with the cap under it. There is a $5 cap per run but no daily cap today, so the page says "no daily cap set" (see "Open questions" at the end);
+   - **Waiting on you**, the count of open Needs-you items.
+3. **Needs you**, an approval queue. One compact card per request, showing:
+   - who asks and about which run;
+   - the ask in one line;
+   - when it was asked;
+   - a **risk badge**;
+   - a **Review** button.
+
+   **Review** opens a side panel with the full request: the exact action, why, what changes, how to undo, every question with the team's suggestion, and the answer buttons (phase 3). Related items stay grouped in one card (all of one planner's questions for a run). When nothing waits, the card says "You're all caught up."
+4. **Team map**: a flat 2D map in layers, project → run → task → agent, read left to right. It shows **only the current run, or the most recent one** if nothing is running. It never needs rotating or zooming to make sense. Picking another run in the list shows that run's map instead.
+5. **Runs by status**: every run in one table, grouped by status (needs you, failed, stopped, working, passed) and newest first within each group. Columns: run (with a one-line reason), status, started, cost with a bar against the $5 cap, and turns against 80.
+6. **Activity**: newest first, one plain sentence per event, saying what happened and why ("The reviewer passed 'Add clamp' on the first try.").
+7. **Details**: clicking anything shows:
    - its goal;
    - what it is doing now;
    - its last result;
@@ -76,6 +88,26 @@ Every node, row, card and badge shows status as an **icon, a word and a color, a
    - its cost against the $5 limit and its steps against the 80-step limit.
 
    **Technical details** stays closed until clicked.
+
+### Risk badges
+
+A risk badge says how much a wrong answer could hurt. It is a word with one to three bars, drawn in neutral ink, never a status color, so it can't be confused with a status.
+
+| Risk | Bars | When |
+|---|---|---|
+| Low | ▮▯▯ | Wording, names, or information only. Nothing the subscriber sees changes. |
+| Medium | ▮▮▯ | Changes what subscribers see or how data is handled, and is easy to change until a builder starts. |
+| High | ▮▮▮ | Hard to undo, or touches money, accounts, security or deletion, or spends past a cap. |
+
+Who sets the risk is a phase 3 question in `dashboard/MESSAGES.md`; until then the page derives it from the request type and says "risk not set" when it can't.
+
+### Themes
+
+Light is the default, and dark is a switch in the header. The page remembers the choice. Both themes use the same status colors and words (section 2).
+
+### Later, not in phase 2
+
+Phone-friendly views of the inbox and of a single run.
 
 ## 4. Live, and honest about it
 
@@ -118,3 +150,8 @@ Every node, row, card and badge shows status as an **icon, a word and a color, a
 - Screenshots of the changed views, taken from real data.
 - **Fresh-reviewer check:** the screenshot alone goes to a reviewer with no project context, who lists what they can't understand. Each item is fixed, or answered in the PR, before the owner sees it.
 - For changes to live behavior: one live run with screenshots taken while it runs.
+
+## Open questions
+
+- **Daily cap.** "Cost today against cap" needs a daily cap, and none exists: each run is capped at $5 (`--max-budget-usd 5`). Until the owner sets one, the page shows today's cost with "each run capped at $5 · no daily cap set".
+- **Who sets a request's risk.** The agent that asks, or a fixed rule per request type. Decided in phase 3, with the answer buttons.

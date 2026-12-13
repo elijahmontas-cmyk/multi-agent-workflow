@@ -33,6 +33,8 @@ Your default was "an interrupt signal (SIGINT, so the current turn finishes)". T
 
 **Recommendation:** two kinds of stop, both confirmed by the owner first.
 
+Approved by the owner on 2026-12-13: both buttons, and "Stop now" asks for confirmation first.
+
 1. **"Stop after this step"** is the default. It is a `stop_request` delivered through the inbox. The lead finishes its current step, records where it got to, and ends. This is how to get "the current turn finishes".
 2. **"Stop now"** sends SIGINT to the run's recorded process. Use it when the team isn't responding. The page says plainly what it does: "This interrupts what the team is doing right now. Work in progress may be left unfinished."
 
