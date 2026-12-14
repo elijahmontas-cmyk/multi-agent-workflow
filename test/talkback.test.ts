@@ -805,6 +805,12 @@ test("history: your answers, messages and stops across your runs, newest first, 
   assert.deepEqual([m?.to_name, m?.state, Object.keys(m?.times ?? {}), m?.acted_text], ["the team lead", "acted_on", ["sent", "delivered", "read", "acted_on"], "The builder added negative amounts, and the reviewer passed it."]);
   assert.equal(h.find((x) => x.id === "m-20261212T090100Z-cccccc")?.problem, "Not delivered: the run ended first");
 
+  const long = message(dir, "direction", { to: { role: "team" }, body: { text: "explain" } }).id;
+  message(dir, "acted_on", { refers_to: { id: long }, body: { agent_id: "", text: ("Checked `formatMoney(0)` is `$0.00` and more words here. ").repeat(6).slice(0, 300) } });
+  const cutItem = buildHistory(loadRuns({ repo: dir, evalRuns: join(dir, "none") })).find((x) => x.id === long);
+  assert.ok(cutItem?.acted_text.startsWith("Checked formatMoney(0) is $0.00"), "no code marks");
+  assert.ok(cutItem?.acted_text.endsWith("…"), "a cut text says it was cut");
+
   const practice = project({ source: "eval" });
   message(practice, "direction", { to: { role: "team" }, body: { text: "practice" } });
   assert.deepEqual(buildHistory(loadRuns({ repo: practice, evalRuns: join(practice, "none") })), [], "practice runs are not listed");

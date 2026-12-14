@@ -45,7 +45,8 @@ if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" == "Bash" ]]; the
   # stop_request) come only from the dashboard, and "delivered" only from the delivery hook, so no
   # agent can write a message that looks like it's from the owner (dashboard/MESSAGES.md). Checked
   # on the command with quotes and backslashes removed, so `mes""sage.sh` or `\message.sh` is
-  # caught too, and any wildcard in a .claude/hooks path is refused.
+  # caught too, and any wildcard in a .claude/hooks path is refused. Reading the script with grep,
+  # cat, sed and the like is allowed.
   plain="$(tr -d "\"'\\\\" <<<"$cmd")"
   if [[ "$plain" == *message.sh* || "$plain" =~ hooks/[^[:space:]]*[\*\?\[] ]]; then
     bad="$(perl -0777 -ne '
@@ -53,10 +54,14 @@ if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" == "Bash" ]]; the
       $s =~ s/\x27[^\x27]*\x27/Q/g;
       $s =~ s/"(?:[^"\\]|\\.)*"/Q/g;
       if ($s =~ /hooks\/\S*[*?\[]/) { print "a wildcard"; exit }
+      # A command that can run text (a shell, eval, exec, xargs, source, find -exec) gets no reading exception.
+      my $runs = $s =~ /(?:^|[\s;&|(`])(?:bash|sh|zsh|dash|ksh|fish|eval|exec|xargs|source|\.)(?:\s|$)|-(?:exec|execdir|ok|okdir)\b/;
       my $n = 0;
-      while ($s =~ /(?:^|[;&|(\n`]|\$\()([^;&|()\n`]*?)message\.sh(\S*)\s*(\S*)/g) {
+      while ($s =~ /(?:^|[;&|(\n`]|\$\()([^;&|()\n`]*?)message\.sh([^\s;&|()`]*)[ \t]*([^\s;&|()`]*)/g) {
         $n++;
         my ($pre, $tail, $type) = ($1, $2, $3);
+        # Reading the script (grep, cat, sed -n, ...) is not running it.
+        next if !$runs && $pre =~ /^\s*(?:grep|egrep|fgrep|rg|cat|head|tail|wc|ls|sed|less|file|stat|diff)\s/;
         if ($pre !~ /^\s*(?:\.\/)?\.claude\/hooks\/$/ || $tail ne "" || $type !~ /^(?:notify|question|review_request|read|acted_on)$/) { print "message.sh $type"; exit }
       }
       print "a hidden message.sh" if $n == 0;

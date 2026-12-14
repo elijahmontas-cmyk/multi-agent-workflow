@@ -211,3 +211,5 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
 .history-list { list-style: none; padding: 0; margin: 0; }
 .history-item { border-top: 1px solid var(--edge); padding: 14px 0; }
 .history-item b { display: block; margin: 2px 0 8px; }
+.more-link { font-size: 14px; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.more-link:hover { text-decoration: underline; }

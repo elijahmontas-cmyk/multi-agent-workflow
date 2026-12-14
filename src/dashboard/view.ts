@@ -244,7 +244,7 @@ export function shortName(goal: string, runId: string): string {
     const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(runId);
     if (!m) return `Run ${runId}`;
     const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
-    return `Run started ${d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+    return `Earlier run, goal not recorded, started ${d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
   }
   const stop = s.search(/\(|,|:|;|\. | in src\/| for the | with | that | from /);
   if (stop > 0) s = s.slice(0, stop);
@@ -648,10 +648,13 @@ function toName(r: RunData, m: MessageEvent): string {
 /** An agent's acted-on line for the owner: no leading "notes:" label or message id, cut at a word. */
 function plainActed(text: string, id: string): string {
   let s = text.trim();
+  const wasCut = s.length >= 299;
   if (/^m-\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(id)) {
     s = s.replace(new RegExp(`^[-*]?\\s*(?:\\*\\*[^*]{1,30}\\*\\*\\s*:?|[A-Za-z_ ]{1,20}:)?\\s*\\(?(?:Message\\s+)?${id}\\)?(?:\\s+from the owner(?:, for you)?)?\\s*[:.\u2014-]?\\s+`), "");
   }
-  return cutWords(s, 300);
+  // Code marks mean nothing to the owner; a line the hook cut at 300 characters ends with "…".
+  s = s.replace(/`/g, "");
+  return wasCut ? cutWords(s, Math.min(s.length, 298)).replace(/([^…])$/, "$1…") : s;
 }
 
 /** Why a message never got where it was going, or what its report left out. */
