@@ -40,6 +40,8 @@ test("every status has its own word; there are exactly six", () => {
 
 test("run names are short and plain", () => {
   assert.equal(shortName("add a pure function clamp(n, min, max) in src/clamp.ts that returns n", "x"), "Add clamp");
+  assert.match(shortName("", "20261213T213238Z-11673d"), /^Earlier run, goal not recorded, started Dec 1[34], \d{1,2}:32 (AM|PM)$/, "no goal: named by its start, not its id");
+  assert.equal(shortName("", "x"), "Run x");
   assert.equal(plainTitle("Add clamp function and node:test tests"), "Add clamp function");
   assert.equal(plainTitle("Add slugify helper, and test it"), "Add slugify helper");
 });

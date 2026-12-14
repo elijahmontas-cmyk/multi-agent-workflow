@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>History: your messages and decisions</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>History</h1>
+      <p class="live"><a href="/">Back to your agent team</a></p>
+    </header>
+    <main class="history">
+      <section class="card" aria-labelledby="history-h">
+        <h2 id="history-h">Your messages and decisions</h2>
+        <p class="sub">Everything you sent the team in your own runs, newest first: your answers, messages and stops, each with how far it got. Nothing else is listed here, and nothing on this page can change a run.</p>
+        <p id="history-count" class="sub" aria-live="polite">Loading…</p>
+        <p id="history-tz" class="sub"></p>
+        <ol id="history" class="history-list"></ol>
+      </section>
+    </main>
+    <script src="/history.js"></script>
+  </body>
+</html>

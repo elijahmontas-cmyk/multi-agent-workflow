@@ -134,7 +134,10 @@ The owner's decisions for phase 4 (2026-12-13) are numbered D1 to D6 below. The 
 ### Receipts (D1)
 
 - **The team lead** records `read` and `acted_on` with `message.sh`, as in phase 3 (`via` `"agent"`).
-- **Any other agent** doesn't record receipts itself, and no guard changes.
+- **Any other agent** doesn't record receipts itself. D1 left the guards unchanged for receipts.
+- **Only the owner writes as the owner (PR 4, the owner's decision):** no agent can write a message that looks like it's from the owner, in two layers.
+  - `write-scope.sh` lets a workflow agent run `.claude/hooks/message.sh` only as that plain command, with a team type: `notify`, `question`, `review_request`, `read` or `acted_on`. It refuses the owner's types (`reply`, `direction`, `stop_request`) and the hook's (`delivered`). It also refuses a command that hides the name with quotes, backslashes, a variable or a wildcard.
+  - `message.sh` refuses any event whose `from.role` doesn't match its type's side: a team event can't be from `owner` or `hook`, and an owner event can't be from the team.
   - At its `SubagentStop`, `deliver.sh` reads `last_assistant_message`, which the docs say holds the subagent's final response.
   - For each message delivered to that `agent_id` whose id appears in the report, it appends `read` and `acted_on` (`via` `"report"`). The `text` of `acted_on` is the report's line that names the id, cut to 300 characters.
   - So for one agent, "read" and "acted on" arrive together, when the agent finishes.
@@ -181,7 +184,7 @@ Each PR changes code only after the one before it is approved (D3: one eval set 
 |---|---|---|
 | 2 | none new | Shows **Needs you** from what exists: blocked tasks, broken runs, and a run that ended waiting for answers (only for your own runs: a practice run that ends waiting shows as Stopped, for reference). For that last case it uses the lead's last message, which `event-log.sh` will keep from the Stop hook's `last_assistant_message`. The log format above is read, but nothing writes it yet. |
 | 3 (built) | `message.sh` for the team (`question`, `review_request`, `notify`, `read`, `acted_on`); the server for the owner (`reply`, `stop_request`, and `delivered` via `SIGINT` for Stop now); `deliver.sh` (`delivered`, `notify`) | Answer, approve, edit, decline, stop, and **Your decisions** with sent, delivered, read and acted on. |
-| 4 (PR 2 and 3 built: messages to the team lead and to one agent, `message.txt`; PR 4 to come) | the server (`direction`); `deliver.sh` (`delivered`, and `read` and `acted_on` from an agent's final report); `run.sh` (a task's `message.txt`) | Free-form messages to the lead or one working agent, with sent, delivered, read and acted on, and the `/history` page. See "Free-form messages (phase 4)". |
+| 4 (built) | the server (`direction`); `deliver.sh` (`delivered`, and `read` and `acted_on` from an agent's final report); `run.sh` (a task's `message.txt`) | Free-form messages to the lead or one working agent, with sent, delivered, read and acted on, and the `/history` page. See "Free-form messages (phase 4)". |
 
 ## Example: the money run, phase 3
 

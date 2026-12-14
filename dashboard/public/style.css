@@ -207,3 +207,9 @@ details.tech summary { cursor: pointer; color: var(--accent); font-size: 14px; m
 .message label.kick { display: block; margin-bottom: 8px; }
 .result:empty { display: none; }
 .ring.s-you { background: transparent; border: 2px solid var(--edge); color: var(--ink); }
+.history { max-width: 860px; margin: 0 auto; }
+.history-list { list-style: none; padding: 0; margin: 0; }
+.history-item { border-top: 1px solid var(--edge); padding: 14px 0; }
+.history-item b { display: block; margin: 2px 0 8px; }
+.more-link { font-size: 14px; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.more-link:hover { text-decoration: underline; }

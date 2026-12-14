@@ -9,7 +9,8 @@
 #   implementer   files inside its own worktree (.claude/worktrees/<name>/), except the workflow's
 #                 rules and records there: CLAUDE.md, .claude/, orchestration/ other than handoffs/
 #
-# Bash: a workflow agent may not write files with shell commands, so it can't get past the table
+# Bash: a workflow agent runs .claude/hooks/message.sh only with the team's own message types, never
+# the owner's (below), and may not write files with shell commands, so it can't get past the table
 # above with sed -i, a redirect, cp and the like (acceptEdits approves several of these without a
 # prompt). The only exception is the implementer's handoff:
 #   cp orchestration/handoff-template.md orchestration/handoffs/<id>.md   (inside its worktree)
@@ -40,6 +41,45 @@ project="${CLAUDE_PROJECT_DIR:-$cwd}"
 
 if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" == "Bash" ]]; then
   cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)"
+  # message.sh: an agent records only the team's own types. The owner's types (reply, direction,
+  # stop_request) come only from the dashboard, and "delivered" only from the delivery hook, so no
+  # agent can write a message that looks like it's from the owner (dashboard/MESSAGES.md). Checked
+  # on the command with quotes and backslashes removed, so `mes""sage.sh` or `\message.sh` is
+  # caught too, and any wildcard in a .claude/hooks path is refused. Reading the script with grep,
+  # cat, sed and the like is allowed.
+  plain="$(tr -d "\"'\\\\" <<<"$cmd")"
+  if [[ "$plain" == *message.sh* || "$plain" =~ hooks/[^[:space:]]*[\*\?\[] ]]; then
+    bad="$(perl -0777 -ne '
+      my $s = $_;
+      # Quoted text becomes Q, or QM when it names message.sh (checked per command below).
+      $s =~ s/\x27([^\x27]*)\x27/index($1, "message.sh") >= 0 ? "QM" : "Q"/ge;
+      $s =~ s/"((?:[^"\\]|\\.)*)"/(my $q = $1) =~ s{\\}{}g; index($q, "message.sh") >= 0 ? "QM" : "Q"/ge;
+      if ($s =~ /hooks\/\S*[*?\[]/) { print "a wildcard"; exit }
+      # A command that can run text (a shell, eval, exec, xargs, source, find -exec) gets no reading exception.
+      my $runs = $s =~ /(?:^|[\s;&|(`])(?:bash|sh|zsh|dash|ksh|fish|eval|exec|xargs|source|\.)(?:\s|$)|-(?:exec|execdir|ok|okdir)\b/;
+      my $n = 0;
+      while ($s =~ /(?:^|[;&|(\n`]|\$\()([^;&|()\n`]*?)message\.sh([^\s;&|()`]*)[ \t]*([^\s;&|()`]*)/g) {
+        $n++;
+        my ($pre, $tail, $type) = ($1, $2, $3);
+        # Reading the script (grep, cat, sed -n, ...) is not running it.
+        next if !$runs && $pre =~ /^\s*(?:grep|egrep|fgrep|rg|cat|head|tail|wc|ls|sed|less|file|stat|diff)\s/;
+        if ($pre !~ /^\s*(?:\.\/)?\.claude\/hooks\/$/ || $tail ne "" || $type !~ /^(?:notify|question|review_request|read|acted_on)$/) { print "message.sh $type"; exit }
+      }
+      # message.sh inside quotes is allowed only as an argument of a reading command, such as a grep
+      # pattern, or as text in a team message.
+      for my $seg (split /[;&|\n`]|\$\(|\(/, $s) {
+        next if $seg !~ /QM/;
+        next if $seg =~ /^\s*(?:\.\/)?\.claude\/hooks\/message\.sh[ \t]+(?:notify|question|review_request|read|acted_on)\s/;
+        if ($runs || $seg !~ /^\s*(?:grep|egrep|fgrep|rg|cat|head|tail|wc|ls|sed|less|file|stat|diff)\s/) { print "a hidden message.sh"; exit }
+        $n++;
+      }
+      print "a hidden message.sh" if $n == 0;
+    ' <<<"$cmd")"
+    if [[ -n "$bad" ]]; then
+      echo "write-scope: blocked: the $agent may run .claude/hooks/message.sh only as that plain command, with notify, question, review_request, read or acted_on (found: $bad). The owner's messages come only from the dashboard." >&2
+      exit 2
+    fi
+  fi
   command -v perl >/dev/null 2>&1 || { echo "write-scope: blocked: perl is not installed" >&2; exit 2; }
   # Drop heredoc bodies and quoted text (commit messages, grep patterns, sed scripts), then look
   # for anything that writes a file. Prints the first one found.

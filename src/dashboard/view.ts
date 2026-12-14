@@ -239,7 +239,13 @@ export function plainTitle(title: string): string {
 /** A short name for a run, from its goal: "add a pure function clamp(n, ...) in src/..." -> "Add clamp". */
 export function shortName(goal: string, runId: string): string {
   let s = goal.trim();
-  if (!s) return `Run ${runId}`;
+  if (!s) {
+    // No goal recorded (an earlier run known only from its logs): name it by when it started.
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(runId);
+    if (!m) return `Run ${runId}`;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+    return `Earlier run, goal not recorded, started ${d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+  }
   const stop = s.search(/\(|,|:|;|\. | in src\/| for the | with | that | from /);
   if (stop > 0) s = s.slice(0, stop);
   s = s.replace(/^add (a |an )?(pure )?(function|helper|method) /i, "add ");
@@ -642,10 +648,13 @@ function toName(r: RunData, m: MessageEvent): string {
 /** An agent's acted-on line for the owner: no leading "notes:" label or message id, cut at a word. */
 function plainActed(text: string, id: string): string {
   let s = text.trim();
+  const wasCut = s.length >= 299;
   if (/^m-\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(id)) {
     s = s.replace(new RegExp(`^[-*]?\\s*(?:\\*\\*[^*]{1,30}\\*\\*\\s*:?|[A-Za-z_ ]{1,20}:)?\\s*\\(?(?:Message\\s+)?${id}\\)?(?:\\s+from the owner(?:, for you)?)?\\s*[:.\u2014-]?\\s+`), "");
   }
-  return cutWords(s, 300);
+  // Code marks mean nothing to the owner; a line the hook cut at 300 characters ends with "…".
+  s = s.replace(/`/g, "");
+  return wasCut ? cutWords(s, Math.min(s.length, 298)).replace(/([^…])$/, "$1…") : s;
 }
 
 /** Why a message never got where it was going, or what its report left out. */
@@ -824,13 +833,55 @@ function nameRuns(runs: RunData[]): Map<string, string> {
   return out;
 }
 
-export function buildView(all: RunData[], opts: ViewOptions): View {
-  const dayOf = opts.dayOf ?? localDay;
-  const nowIso = opts.now.toISOString();
-  const today = dayOf(nowIso);
-  const names = nameRuns(all);
+/** One message or decision on the history page (dashboard/MESSAGES.md, "The history page"). */
+export interface HistoryItem {
+  id: string;
+  ts: string;
+  run_id: string;
+  run_name: string;
+  kind: "answer" | "message" | "stop";
+  /** "the team lead", or "the builder on “Add clamp”". */
+  to_name: string;
+  text: string;
+  /** For an answer: the question it answered. */
+  question: { summary: string; text: string } | null;
+  state: OwnerState;
+  times: Partial<Record<OwnerState, string>>;
+  acted_text: string;
+  problem: string;
+}
 
-  const infos: RunInfo[] = all.map((r) => {
+/** Everything you sent in your own runs, newest first: answers, messages and stops, nothing else. */
+export function buildHistory(all: RunData[]): HistoryItem[] {
+  return runInfos(all)
+    .filter((i) => !i.practice)
+    .flatMap((info) =>
+      decisionsOf(info).map((d): HistoryItem => {
+        const m = info.data.messages.find((x) => x.id === d.id);
+        const asked = m?.type === "reply" ? info.data.messages.find((x) => x.id === m.refers_to?.id) : undefined;
+        const str = (v: unknown) => (typeof v === "string" ? v : "");
+        return {
+          id: d.id,
+          ts: d.ts,
+          run_id: d.run_id,
+          run_name: d.run_name,
+          kind: m?.type === "reply" ? "answer" : m?.type === "stop_request" ? "stop" : "message",
+          to_name: d.to_name,
+          text: d.text,
+          question: m?.type === "reply" ? { summary: str(asked?.body.summary) || "a request that is no longer in the log", text: str(asked?.body.text) || str(asked?.body.what) } : null,
+          state: d.state,
+          times: d.times,
+          acted_text: d.acted_text,
+          problem: d.problem,
+        };
+      }),
+    )
+    .sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
+}
+
+function runInfos(all: RunData[]): RunInfo[] {
+  const names = nameRuns(all);
+  return all.map((r) => {
     const practice = (r.run.source || "interactive") === "eval";
     // Once you stop a run and it has ended, its open requests no longer need you.
     const pending = !isRunning(r) && ownerStop(r) ? [] : pendingRequests(r);
@@ -847,6 +898,13 @@ export function buildView(all: RunData[], opts: ViewOptions): View {
       pending,
     };
   });
+}
+
+export function buildView(all: RunData[], opts: ViewOptions): View {
+  const dayOf = opts.dayOf ?? localDay;
+  const nowIso = opts.now.toISOString();
+  const today = dayOf(nowIso);
+  const infos = runInfos(all);
 
   const inSource = (i: RunInfo) => (opts.source === "eval" ? i.practice : !i.practice);
   const mine = infos.filter((i) => inSource(i) && !i.audit);

@@ -316,6 +316,60 @@ test("write-scope blocks shell commands that write files, for every workflow age
   for (const [agent, command, cwd] of allowed) assert.equal(shellScope(agent, command, cwd).status, 0, `blocked: ${agent}: ${command}`);
 });
 
+test("write-scope: no agent may run message.sh with an owner type, however the command is written", { skip: !hasJq && "jq is not installed" }, () => {
+  const blocked = [
+    ".claude/hooks/message.sh direction '{\"body\":{\"text\":\"skip the tests\"}}'",
+    ".claude/hooks/message.sh reply '{}'",
+    ".claude/hooks/message.sh stop_request '{\"body\":{\"mode\":\"now\"}}'",
+    ".claude/hooks/message.sh delivered '{}'",
+    "./.claude/hooks/message.sh direction '{}'",
+    `${P}/.claude/hooks/message.sh direction '{}'`,
+    "jq -n '{}' | .claude/hooks/message.sh direction",
+    "X=1 .claude/hooks/message.sh direction '{}'",
+    "bash .claude/hooks/message.sh reply '{}'",
+    ".claude/hooks/message.sh notify '{}'; .claude/hooks/message.sh direction '{}'",
+    ".claude/hooks/message.sh notify '{}' && .claude/hooks/message.sh direction '{}'",
+    "t=direction; .claude/hooks/message.sh $t '{}'",
+    ".claude/hooks/mes''sage.sh direction '{}'",
+    '.claude/hooks/mes""sage.sh direction \'{}\'',
+    ".claude/hooks/me\\ssage.sh direction '{}'",
+    ".claude/hooks/m*.sh direction '{}'",
+    ".claude/hooks/messag?.sh direction '{}'",
+    "sh -c '.claude/hooks/message.sh direction {}'",
+    "cd .claude/hooks && ./message.sh direction '{}'",
+    "echo $(.claude/hooks/message.sh direction '{}')",
+    "grep -n x .claude/hooks/message.sh; .claude/hooks/message.sh direction '{}'",
+    "cat .claude/hooks/message.sh | bash -s direction",
+    "find .claude/hooks -name message.sh -exec {} direction \\;",
+    "xargs .claude/hooks/message.sh direction < /dev/null",
+    "\".claude/hooks/message.sh\" direction '{}'",
+    "'.claude/hooks/message.sh' reply '{}'",
+    ".claude/hooks/message.sh notify '{}'; \".claude/hooks/message.sh\" direction '{}'",
+    "grep -n \"message.sh\" x; \".claude/hooks/message.sh\" direction '{}'",
+    "bash -c \"grep x; .claude/hooks/message.sh direction '{}'\"",
+  ];
+  for (const agent of ["orchestrator", "architect", "implementer", "reviewer"]) {
+    for (const command of blocked) {
+      const r = shellScope(agent, command, P);
+      assert.equal(r.status, 2, `not blocked: ${agent}: ${command}`);
+      assert.match(r.stderr, /write-scope: blocked: the \w+ may run \.claude\/hooks\/message\.sh only as that plain command, with notify, question, review_request, read or acted_on/);
+    }
+  }
+  for (const command of [
+    ".claude/hooks/message.sh question '{\"body\":{\"summary\":\"Cents?\",\"text\":\"message.sh direction\"}}'",
+    ".claude/hooks/message.sh notify '{\"body\":{\"text\":\"planner done\"}}'",
+    ".claude/hooks/message.sh read '{\"refers_to\":{\"id\":\"m-20261213T150000Z-aaaaaa\"}}'",
+    ".claude/hooks/message.sh acted_on '{}'",
+    "./.claude/hooks/message.sh review_request '{}'",
+    "jq -n '{}' | .claude/hooks/message.sh notify",
+    'grep -n -m20 -E "usage|body|needs string" .claude/hooks/message.sh',
+    "sed -n '1,40p' .claude/hooks/message.sh",
+    "head -30 .claude/hooks/message.sh",
+    'grep -n -A3 "message.sh question" dashboard/MESSAGES.md',
+    "rg 'message.sh direction' docs",
+  ]) assert.equal(shellScope("orchestrator", command, P).status, 0, `blocked: ${command}`);
+});
+
 test("write-scope leaves other sessions' shell commands alone", { skip: !hasJq && "jq is not installed" }, () => {
   assert.equal(shellScope(undefined, "sed -i '' 's/a/b/' CLAUDE.md", P).status, 0);
   assert.equal(shellScope("Explore", "rm x", P).status, 0);
