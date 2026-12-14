@@ -51,8 +51,9 @@ if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" == "Bash" ]]; the
   if [[ "$plain" == *message.sh* || "$plain" =~ hooks/[^[:space:]]*[\*\?\[] ]]; then
     bad="$(perl -0777 -ne '
       my $s = $_;
-      $s =~ s/\x27[^\x27]*\x27/Q/g;
-      $s =~ s/"(?:[^"\\]|\\.)*"/Q/g;
+      # Quoted text becomes Q, or QM when it names message.sh (checked per command below).
+      $s =~ s/\x27([^\x27]*)\x27/index($1, "message.sh") >= 0 ? "QM" : "Q"/ge;
+      $s =~ s/"((?:[^"\\]|\\.)*)"/(my $q = $1) =~ s{\\}{}g; index($q, "message.sh") >= 0 ? "QM" : "Q"/ge;
       if ($s =~ /hooks\/\S*[*?\[]/) { print "a wildcard"; exit }
       # A command that can run text (a shell, eval, exec, xargs, source, find -exec) gets no reading exception.
       my $runs = $s =~ /(?:^|[\s;&|(`])(?:bash|sh|zsh|dash|ksh|fish|eval|exec|xargs|source|\.)(?:\s|$)|-(?:exec|execdir|ok|okdir)\b/;
@@ -63,6 +64,14 @@ if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" == "Bash" ]]; the
         # Reading the script (grep, cat, sed -n, ...) is not running it.
         next if !$runs && $pre =~ /^\s*(?:grep|egrep|fgrep|rg|cat|head|tail|wc|ls|sed|less|file|stat|diff)\s/;
         if ($pre !~ /^\s*(?:\.\/)?\.claude\/hooks\/$/ || $tail ne "" || $type !~ /^(?:notify|question|review_request|read|acted_on)$/) { print "message.sh $type"; exit }
+      }
+      # message.sh inside quotes is allowed only as an argument of a reading command, such as a grep
+      # pattern, or as text in a team message.
+      for my $seg (split /[;&|\n`]|\$\(|\(/, $s) {
+        next if $seg !~ /QM/;
+        next if $seg =~ /^\s*(?:\.\/)?\.claude\/hooks\/message\.sh[ \t]+(?:notify|question|review_request|read|acted_on)\s/;
+        if ($runs || $seg !~ /^\s*(?:grep|egrep|fgrep|rg|cat|head|tail|wc|ls|sed|less|file|stat|diff)\s/) { print "a hidden message.sh"; exit }
+        $n++;
       }
       print "a hidden message.sh" if $n == 0;
     ' <<<"$cmd")"

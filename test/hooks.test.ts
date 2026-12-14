@@ -342,6 +342,11 @@ test("write-scope: no agent may run message.sh with an owner type, however the c
     "cat .claude/hooks/message.sh | bash -s direction",
     "find .claude/hooks -name message.sh -exec {} direction \\;",
     "xargs .claude/hooks/message.sh direction < /dev/null",
+    "\".claude/hooks/message.sh\" direction '{}'",
+    "'.claude/hooks/message.sh' reply '{}'",
+    ".claude/hooks/message.sh notify '{}'; \".claude/hooks/message.sh\" direction '{}'",
+    "grep -n \"message.sh\" x; \".claude/hooks/message.sh\" direction '{}'",
+    "bash -c \"grep x; .claude/hooks/message.sh direction '{}'\"",
   ];
   for (const agent of ["orchestrator", "architect", "implementer", "reviewer"]) {
     for (const command of blocked) {
@@ -360,6 +365,8 @@ test("write-scope: no agent may run message.sh with an owner type, however the c
     'grep -n -m20 -E "usage|body|needs string" .claude/hooks/message.sh',
     "sed -n '1,40p' .claude/hooks/message.sh",
     "head -30 .claude/hooks/message.sh",
+    'grep -n -A3 "message.sh question" dashboard/MESSAGES.md',
+    "rg 'message.sh direction' docs",
   ]) assert.equal(shellScope("orchestrator", command, P).status, 0, `blocked: ${command}`);
 });
 
